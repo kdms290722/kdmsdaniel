@@ -16,7 +16,7 @@ export interface LiveP2pState {
   lastUpdatedAt: number | null;
 }
 
-const P2P_POLL_MS = 2000;
+const P2P_POLL_MS = 10000;
 
 export function useLiveP2p(
   p2pRows: P2pRowCount,

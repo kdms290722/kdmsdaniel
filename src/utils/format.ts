@@ -133,15 +133,27 @@ export function applyThemeCssVars(theme: ThemeMode, accentHex: string, tintHex: 
   const root = document.documentElement.style;
 
   root.setProperty('--accent', accent);
-  root.setProperty('--accent-soft', `rgba(${ar}, ${ag}, ${ab}, 0.14)`);
-  root.setProperty('--accent-soft-strong', `rgba(${ar}, ${ag}, ${ab}, 0.22)`);
-  root.setProperty('--accent-border', `rgba(${ar}, ${ag}, ${ab}, 0.34)`);
-  root.setProperty('--bg-canvas', base.canvas);
-  root.setProperty('--bg-card', `rgba(${tr}, ${tg}, ${tb}, 0.86)`);
-  root.setProperty('--bg-hero-end', `rgba(${Math.round(tr * 0.45)}, ${Math.round(tg * 0.45)}, ${Math.round(tb * 0.45)}, 0.94)`);
-  root.setProperty('--surface-item', `rgba(${Math.round(tr * 0.6)}, ${Math.round(tg * 0.6)}, ${Math.round(tb * 0.6)}, 0.9)`);
-  root.setProperty('--surface-input', `rgba(${Math.round(tr * 0.35)}, ${Math.round(tg * 0.35)}, ${Math.round(tb * 0.35)}, 0.94)`);
-  root.setProperty('--surface-modal', `rgb(${Math.round(tr * 0.9)}, ${Math.round(tg * 0.9)}, ${Math.round(tb * 0.9)})`);
+  if (theme === 'monochrome') {
+    root.setProperty('--accent-soft', 'rgba(255, 255, 255, 0.05)');
+    root.setProperty('--accent-soft-strong', 'rgba(255, 255, 255, 0.14)');
+    root.setProperty('--accent-border', 'rgba(255, 255, 255, 0.28)');
+    root.setProperty('--bg-canvas', '#000000');
+    root.setProperty('--bg-card', 'rgba(0, 0, 0, 0.94)');
+    root.setProperty('--bg-hero-end', 'rgba(0, 0, 0, 0.98)');
+    root.setProperty('--surface-item', 'rgba(8, 8, 8, 0.96)');
+    root.setProperty('--surface-input', 'rgba(3, 3, 3, 0.98)');
+    root.setProperty('--surface-modal', '#050505');
+  } else {
+    root.setProperty('--accent-soft', `rgba(${ar}, ${ag}, ${ab}, 0.14)`);
+    root.setProperty('--accent-soft-strong', `rgba(${ar}, ${ag}, ${ab}, 0.22)`);
+    root.setProperty('--accent-border', `rgba(${ar}, ${ag}, ${ab}, 0.34)`);
+    root.setProperty('--bg-canvas', base.canvas);
+    root.setProperty('--bg-card', `rgba(${tr}, ${tg}, ${tb}, 0.86)`);
+    root.setProperty('--bg-hero-end', `rgba(${Math.round(tr * 0.45)}, ${Math.round(tg * 0.45)}, ${Math.round(tb * 0.45)}, 0.94)`);
+    root.setProperty('--surface-item', `rgba(${Math.round(tr * 0.6)}, ${Math.round(tg * 0.6)}, ${Math.round(tb * 0.6)}, 0.9)`);
+    root.setProperty('--surface-input', `rgba(${Math.round(tr * 0.35)}, ${Math.round(tg * 0.35)}, ${Math.round(tb * 0.35)}, 0.94)`);
+    root.setProperty('--surface-modal', `rgb(${Math.round(tr * 0.9)}, ${Math.round(tg * 0.9)}, ${Math.round(tb * 0.9)})`);
+  }
 
   // Ensure accessible dark text on bright accents
   const luminance = (0.299 * ar + 0.587 * ag + 0.114 * ab) / 255;
@@ -149,7 +161,7 @@ export function applyThemeCssVars(theme: ThemeMode, accentHex: string, tintHex: 
 
   const themeMeta = document.querySelector('meta[name="theme-color"]');
   if (themeMeta) {
-    themeMeta.setAttribute('content', accent);
+    themeMeta.setAttribute('content', theme === 'monochrome' ? '#000000' : accent);
   }
 
   return [ar, ag, ab];

@@ -1,5 +1,5 @@
 import type { ShareCardPayload } from '@/src/types/extras';
-import { hexToRgb } from '@/src/utils/format';
+import { hexToRgb, normalizeWhatsAppPhone } from '@/src/utils/format';
 
 function drawRoundedRect(
   ctx: CanvasRenderingContext2D,
@@ -22,38 +22,41 @@ function drawRoundedRect(
   ctx.closePath();
 }
 
-export function downloadSummaryCardPng(payload: ShareCardPayload): void {
+function renderSummaryCardCanvas(payload: ShareCardPayload): HTMLCanvasElement | null {
   const width = 1080;
   const height = 1350;
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
   const ctx = canvas.getContext('2d');
-  if (!ctx) return;
+  if (!ctx) return null;
 
   const [ar, ag, ab] = hexToRgb(payload.accentHex);
   const accent = payload.accentHex || '#10b981';
 
   // Background gradient
   const bg = ctx.createLinearGradient(0, 0, 0, height);
-  bg.addColorStop(0, '#071713');
+  const isMono = payload.bgCanvasHex === '#000000';
+  bg.addColorStop(0, isMono ? '#000000' : '#071713');
   bg.addColorStop(1, payload.bgCanvasHex || '#030b09');
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, width, height);
 
   // Top glow
-  const glow = ctx.createRadialGradient(width / 2, 120, 40, width / 2, 120, 620);
-  glow.addColorStop(0, `rgba(${ar}, ${ag}, ${ab}, 0.24)`);
-  glow.addColorStop(1, 'rgba(0,0,0,0)');
-  ctx.fillStyle = glow;
-  ctx.fillRect(0, 0, width, height);
+  if (!isMono) {
+    const glow = ctx.createRadialGradient(width / 2, 120, 40, width / 2, 120, 620);
+    glow.addColorStop(0, `rgba(${ar}, ${ag}, ${ab}, 0.24)`);
+    glow.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, width, height);
+  }
 
   // Outer card frame
   drawRoundedRect(ctx, 64, 72, width - 128, height - 144, 40);
-  ctx.fillStyle = 'rgba(7, 22, 18, 0.88)';
+  ctx.fillStyle = isMono ? '#000000' : 'rgba(7, 22, 18, 0.88)';
   ctx.fill();
   ctx.lineWidth = 2;
-  ctx.strokeStyle = `rgba(${ar}, ${ag}, ${ab}, 0.42)`;
+  ctx.strokeStyle = isMono ? 'rgba(255, 255, 255, 0.28)' : `rgba(${ar}, ${ag}, ${ab}, 0.42)`;
   ctx.stroke();
 
   // Header
@@ -152,10 +155,113 @@ export function downloadSummaryCardPng(payload: ShareCardPayload): void {
   const tagW = ctx.measureText(tag).width;
   ctx.fillText(tag, width - 120 - tagW, 1222);
 
+  return canvas;
+}
+
+export function downloadSummaryCardPng(payload: ShareCardPayload): void {
+  const canvas = renderSummaryCardCanvas(payload);
+  if (!canvas) return;
   const link = document.createElement('a');
   link.download = `tasas-${payload.dateLabel.replace(/\s+/g, '-').toLowerCase()}.png`;
   link.href = canvas.toDataURL('image/png');
   document.body.appendChild(link);
   link.click();
   link.remove();
+}
+
+export function openWhatsAppChat(phoneRaw: string, text: string): boolean {
+  const digits = normalizeWhatsAppPhone(phoneRaw);
+  if (!digits || digits.length < 8) return false;
+
+  const url = `https://wa.me/${digits}?text=${encodeURIComponent(text)}`;
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.target = '_blank';
+  anchor.rel = 'noopener noreferrer';
+  anchor.style.display = 'none';
+  document.body.appendChild(anchor);
+  anchor.click();
+  window.setTimeout(() => anchor.remove(), 250);
+  return true;
+}
+
+export interface ShareImageOptions {
+  waPhone?: string;
+  waText?: string;
+}
+
+export type ShareImageResult =
+  | 'shared'
+  | 'cancelled'
+  | 'downloaded_and_opened_wa'
+  | 'downloaded'
+  | 'error';
+
+export async function shareSummaryCardPng(
+  payload: ShareCardPayload,
+  options?: ShareImageOptions
+): Promise<ShareImageResult> {
+  const canvas = renderSummaryCardCanvas(payload);
+  if (!canvas) return 'error';
+
+  const fileName = `tasas-${payload.dateLabel.replace(/\s+/g, '-').toLowerCase()}.png`;
+  const waDigits = normalizeWhatsAppPhone(options?.waPhone || '');
+  const waText =
+    options?.waText && options.waText.trim().length > 0
+      ? options.waText
+      : `${payload.title} · ${payload.dateLabel}\nBCV: ${payload.usdRate}\nEuro: ${payload.eurRate}\nBinance: ${payload.usdtRate}`;
+
+  const blob = await new Promise<Blob | null>((resolve) => {
+    canvas.toBlob((result) => resolve(result), 'image/png');
+  });
+
+  if (blob && typeof File !== 'undefined') {
+    const file = new File([blob], fileName, { type: 'image/png' });
+    const canShareFiles =
+      typeof navigator !== 'undefined' &&
+      typeof navigator.share === 'function' &&
+      typeof navigator.canShare === 'function' &&
+      navigator.canShare({ files: [file] });
+
+    if (canShareFiles) {
+      if (typeof navigator.clipboard?.writeText === 'function') {
+        void navigator.clipboard.writeText(waText).catch(() => {});
+      }
+      try {
+        await navigator.share({
+          files: [file],
+          title: `$K3$ · ${payload.title}`,
+          text: waText,
+        });
+        return 'shared';
+      } catch (err) {
+        if (err instanceof DOMException && err.name === 'AbortError') {
+          return 'cancelled';
+        }
+        // Fall through to download + WhatsApp fallback if share failed for another reason
+      }
+    }
+  }
+
+  // Fallback for browsers that do not support sharing image files (e.g. desktop)
+  const link = document.createElement('a');
+  link.download = fileName;
+  link.href = blob ? URL.createObjectURL(blob) : canvas.toDataURL('image/png');
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  if (blob) {
+    const objectUrl = link.href;
+    window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1500);
+  }
+
+  if (waDigits.length >= 8) {
+    if (typeof navigator.clipboard?.writeText === 'function') {
+      void navigator.clipboard.writeText(waText).catch(() => {});
+    }
+    openWhatsAppChat(waDigits, waText);
+    return 'downloaded_and_opened_wa';
+  }
+
+  return 'downloaded';
 }

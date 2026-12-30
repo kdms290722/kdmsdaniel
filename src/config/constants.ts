@@ -23,7 +23,7 @@ export const DEFAULT_CONFIG: MonitorConfig = {
   history: true,
   flash: true,
   vibrate: false,
-  intervalMs: 10000,
+  intervalMs: 30000,
   p2pRows: 10,
   defaultCorte: 'futuro',
   pauseHidden: true,
@@ -62,6 +62,7 @@ export const ACCENT_SWATCHES = [
   { label: 'Ámbar', hex: '#f59e0b' },
   { label: 'Violeta', hex: '#a855f7' },
   { label: 'Coral', hex: '#f43f5e' },
+  { label: 'Blanco', hex: '#f4f4f5' },
 ] as const;
 
 export const CALC_PRESETS = [1, 5, 10, 50, 100, 500] as const;
@@ -84,6 +85,12 @@ export const THEME_BASES: Record<ThemeMode, { canvas: string; cardTint: string; 
     canvas: '#090b0d',
     cardTint: '#111519',
     modal: '#151a1e',
+  },
+  monochrome: {
+    label: 'Blanco y negro',
+    canvas: '#000000',
+    cardTint: '#030303',
+    modal: '#050505',
   },
 };
 

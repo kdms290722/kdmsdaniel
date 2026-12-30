@@ -41,27 +41,52 @@ export async function handler(event) {
   const rows = [5, 10, 15].includes(rawRows) ? rawRows : 10;
 
   try {
-    const data = await fetchJsonWithTimeout(
-      'https://p2p.binance.com/bapi/c2c/v2/friendly/c2c/adv/search',
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          asset: 'USDT',
-          fiat: 'VES',
-          tradeType: 'SELL',
-          page: 1,
-          rows,
-          payTypes: [],
-        }),
-      }
-    );
+    const fetchBinanceAds = async (publisherType) => {
+      const body = {
+        asset: 'USDT',
+        fiat: 'VES',
+        tradeType: 'SELL',
+        page: 1,
+        rows: 20,
+        payTypes: [],
+        ...(publisherType ? { publisherType } : {}),
+      };
+      const data = await fetchJsonWithTimeout(
+        'https://p2p.binance.com/bapi/c2c/v2/friendly/c2c/adv/search',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        }
+      );
+      return Array.isArray(data?.data) ? data.data : [];
+    };
 
-    const ads = Array.isArray(data?.data) ? data.data : [];
-    const prices = ads
+    const filterOutliers = (rawPrices) => {
+      if (rawPrices.length < 3) return rawPrices;
+      const sorted = [...rawPrices].sort((a, b) => a - b);
+      const mid = Math.floor(sorted.length / 2);
+      const median =
+        sorted.length % 2 === 0 ? (sorted[mid - 1] + sorted[mid]) / 2 : sorted[mid];
+      const filtered = rawPrices.filter((p) => Math.abs(p - median) / median <= 0.035);
+      return filtered.length > 0 ? filtered : rawPrices;
+    };
+
+    let ads = await fetchBinanceAds('merchant');
+    let rawPrices = ads
+      .filter((item) => item?.privilegeType == null)
       .map((item) => parsePositiveNumber(item?.adv?.price))
-      .filter((n) => n !== null)
-      .slice(0, rows);
+      .filter((n) => n !== null);
+
+    if (rawPrices.length === 0) {
+      ads = await fetchBinanceAds();
+      rawPrices = ads
+        .filter((item) => item?.privilegeType == null)
+        .map((item) => parsePositiveNumber(item?.adv?.price))
+        .filter((n) => n !== null);
+    }
+
+    const prices = filterOutliers(rawPrices).slice(0, rows);
 
     if (prices.length > 0) {
       const average = prices.reduce((acc, n) => acc + n, 0) / prices.length;

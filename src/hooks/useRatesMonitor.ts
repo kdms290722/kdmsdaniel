@@ -62,6 +62,7 @@ export function useRatesMonitor({ config, onNotify }: UseRatesMonitorOptions) {
   } | null>(null);
   const latestRowsRef = useRef<P2pRowCount>(config.p2pRows);
   latestRowsRef.current = config.p2pRows;
+  const lastBcvFetchRef = useRef(0);
 
   const [rates, setRates] = useState<RatesState>(() => {
     const initialMode = loadCorteMode(config.defaultCorte);
@@ -152,10 +153,18 @@ export function useRatesMonitor({ config, onNotify }: UseRatesMonitorOptions) {
         const activeOverride = loadBcvOverride();
         const shouldFetchLiveBcv = Boolean(options?.includeLiveBcv ?? useLiveBcv);
 
+        const isManual = Boolean(options?.manual);
+        const now = Date.now();
+        const bcvDue = isManual || now - lastBcvFetchRef.current >= 60_000;
+        const shouldFetchP2pHere = isManual || options?.forcedRows !== undefined || !lastSignatureRef.current;
+
         const [p2p, liveBcv] = await Promise.all([
-          fetchP2pSellAverage(activeRows),
-          !activeOverride ? fetchLiveBcv(Boolean(options?.manual)) : Promise.resolve(null),
+          shouldFetchP2pHere ? fetchP2pSellAverage(activeRows) : Promise.resolve(null),
+          !activeOverride && bcvDue ? fetchLiveBcv(isManual) : Promise.resolve(null),
         ]);
+        if (!activeOverride && bcvDue) {
+          lastBcvFetchRef.current = now;
+        }
 
         if (liveBcv && !activeOverride) {
           const prevCached = loadCachedLiveBcv();
@@ -268,18 +277,13 @@ export function useRatesMonitor({ config, onNotify }: UseRatesMonitorOptions) {
     [corteMode, onNotify, recordHistoryIfChanged, useLiveBcv]
   );
 
-  // Immediately re-fetch when the user changes p2pRows in settings or toolbar
-  useEffect(() => {
-    void syncRates({ forcedRows: config.p2pRows });
-  }, [config.p2pRows, syncRates]);
-
-  // Initial sync & polling interval
+  // Initial sync & polling interval (useLiveP2p handles live P2P updates separately)
   useEffect(() => {
     void syncRates();
     const timer = window.setInterval(() => {
       if (document.hidden && config.pauseHidden) return;
       void syncRates();
-    }, config.intervalMs);
+    }, Math.max(config.intervalMs, 30_000));
 
     return () => window.clearInterval(timer);
   }, [config.intervalMs, config.pauseHidden, syncRates]);

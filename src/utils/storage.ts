@@ -26,12 +26,17 @@ function safeRemove(key: string): void {
   }
 }
 
+const THEME_RESET_FLAG = 'kdms_theme_reset_emerald_v1';
+
 export function loadConfig(): MonitorConfig {
   try {
     const raw = safeGet(STORAGE_KEYS.config);
-    if (!raw) return { ...DEFAULT_CONFIG };
+    if (!raw) {
+      safeSet(THEME_RESET_FLAG, '1');
+      return { ...DEFAULT_CONFIG };
+    }
     const parsed = JSON.parse(raw) as Partial<MonitorConfig>;
-    return {
+    const merged: MonitorConfig = {
       ...DEFAULT_CONFIG,
       ...parsed,
       decimals: parsed.decimals === 4 ? 4 : 2,
@@ -40,6 +45,14 @@ export function loadConfig(): MonitorConfig {
         ? Number(parsed.intervalMs)
         : DEFAULT_CONFIG.intervalMs,
     };
+    if (safeGet(THEME_RESET_FLAG) !== '1') {
+      merged.theme = DEFAULT_CONFIG.theme;
+      merged.accent = DEFAULT_CONFIG.accent;
+      merged.cardTint = DEFAULT_CONFIG.cardTint;
+      saveConfig(merged);
+      safeSet(THEME_RESET_FLAG, '1');
+    }
+    return merged;
   } catch {
     return { ...DEFAULT_CONFIG };
   }

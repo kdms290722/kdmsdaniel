@@ -83,18 +83,7 @@ export async function fetchP2pSellAverage(rows: P2pRowCount): Promise<P2pRateRes
 }
 
 export async function fetchBtcPrice(): Promise<BtcRateResponse | null> {
-  // 1. Primary: server proxy
-  try {
-    const data = await fetchJson<BtcRateResponse>(`/api/rates/btc?_ts=${Date.now()}`);
-    if (Number.isFinite(data?.btc) && data.btc > 0) {
-      saveLastBtc(data.btc);
-      return data;
-    }
-  } catch {
-    // Fallback to direct public APIs
-  }
-
-  // 2. Client-side public spot endpoints
+  // 1. Primary: direct public spot endpoints (avoids consuming preview proxy rate limits)
   const sources: Array<{ name: string; fn: () => Promise<number> }> = [
     {
       name: 'Binance Spot',
@@ -146,6 +135,17 @@ export async function fetchBtcPrice(): Promise<BtcRateResponse | null> {
     } catch {
       // try next source
     }
+  }
+
+  // 2. Fallback: server proxy
+  try {
+    const data = await fetchJson<BtcRateResponse>(`/api/rates/btc?_ts=${Date.now()}`);
+    if (Number.isFinite(data?.btc) && data.btc > 0) {
+      saveLastBtc(data.btc);
+      return data;
+    }
+  } catch {
+    // Fallback to cache
   }
 
   // 3. Cached fallback

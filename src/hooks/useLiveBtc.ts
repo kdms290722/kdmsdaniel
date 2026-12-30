@@ -14,7 +14,7 @@ interface LiveBtcState {
 }
 
 const BINANCE_WS_URL = 'wss://stream.binance.com:9443/ws/btcusdt@trade';
-const FALLBACK_POLL_MS = 1000;
+const FALLBACK_POLL_MS = 5000;
 const WS_RECONNECT_MS = 5000;
 const CACHE_SAVE_THROTTLE_MS = 3000;
 

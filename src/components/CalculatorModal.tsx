@@ -1,10 +1,11 @@
 import {
   ArrowLeftRight,
+  Check,
   Copy,
-  ImageDown,
   Plus,
   RotateCcw,
   Send,
+  Share2,
   Trash2,
   User,
   X,
@@ -28,7 +29,7 @@ import {
   fmtUsd,
   normalizeWhatsAppPhone,
 } from '@/src/utils/format';
-import { downloadSummaryCardPng } from '@/src/utils/shareImage';
+import { openWhatsAppChat, shareSummaryCardPng } from '@/src/utils/shareImage';
 import { clearWaPhone, loadWaPhone, saveWaPhone } from '@/src/utils/storage';
 
 interface CalculatorModalProps {
@@ -196,6 +197,13 @@ export function CalculatorModal({
     handleTemplateChange(next);
   };
 
+  const handleSetPrincipalPhone = (digits: string, label?: string) => {
+    saveWaPhone(digits);
+    setSavedPhone(digits);
+    setPhoneInput(`+${digits}`);
+    onNotify(label ? `Principal para imagen: ${label}` : `Número principal: +${digits}`);
+  };
+
   const handleSendWhatsApp = (overridePhone?: string) => {
     const digits = normalizeWhatsAppPhone(overridePhone || phoneInput || savedPhone);
     if (!digits || digits.length < 8) {
@@ -207,37 +215,47 @@ export function CalculatorModal({
     setPhoneInput(`+${digits}`);
     onCopy('resumen', summaryText);
 
-    const url = `https://wa.me/${digits}?text=${encodeURIComponent(summaryText)}`;
-    const anchor = document.createElement('a');
-    anchor.href = url;
-    anchor.target = '_blank';
-    anchor.rel = 'noopener noreferrer';
-    anchor.style.display = 'none';
-    document.body.appendChild(anchor);
-    anchor.click();
-    window.setTimeout(() => anchor.remove(), 250);
+    openWhatsAppChat(digits, summaryText);
     onNotify('Abriendo WhatsApp · Resumen copiado');
   };
 
-  const handleDownloadImage = () => {
-    downloadSummaryCardPng({
-      title: inverseMode ? 'Cálculo en Divisas' : 'Resumen de Tasas',
-      dateLabel: rates.etiquetaBCV || 'Hoy',
-      timeLabel: fmtTimeVE(),
-      usdRate: `${fmtBs(rates.usd, decimals)} Bs`,
-      eurRate: `${fmtBs(rates.eur, decimals)} Bs`,
-      usdtRate: `${fmtBs(rates.usdtSell, decimals)} Bs`,
-      brechaUsd: fmtPct(usdtDiffRatio),
-      brechaEur: fmtPct(brechaEurRatio),
-      btcPrice: fmtUsd(btcPrice),
-      amountLabel: amount !== 1 || inverseMode ? amountLabel : undefined,
-      usdConverted: amount !== 1 || inverseMode ? usdTxt : undefined,
-      eurConverted: amount !== 1 || inverseMode ? eurTxt : undefined,
-      usdtConverted: amount !== 1 || inverseMode ? usdtTxt : undefined,
-      accentHex,
-      bgCanvasHex,
-    });
-    onNotify('Imagen descargada para estados');
+  const handleShareImage = async () => {
+    const targetPhone = normalizeWhatsAppPhone(
+      phoneInput || savedPhone || contacts[0]?.phone || ''
+    );
+    const result = await shareSummaryCardPng(
+      {
+        title: inverseMode ? 'Cálculo en Divisas' : 'Resumen de Tasas',
+        dateLabel: rates.etiquetaBCV || 'Hoy',
+        timeLabel: fmtTimeVE(),
+        usdRate: `${fmtBs(rates.usd, decimals)} Bs`,
+        eurRate: `${fmtBs(rates.eur, decimals)} Bs`,
+        usdtRate: `${fmtBs(rates.usdtSell, decimals)} Bs`,
+        brechaUsd: fmtPct(usdtDiffRatio),
+        brechaEur: fmtPct(brechaEurRatio),
+        btcPrice: fmtUsd(btcPrice),
+        amountLabel: amount !== 1 || inverseMode ? amountLabel : undefined,
+        usdConverted: amount !== 1 || inverseMode ? usdTxt : undefined,
+        eurConverted: amount !== 1 || inverseMode ? eurTxt : undefined,
+        usdtConverted: amount !== 1 || inverseMode ? usdtTxt : undefined,
+        accentHex,
+        bgCanvasHex,
+      },
+      { waPhone: targetPhone, waText: summaryText }
+    );
+    if (result === 'shared') {
+      onNotify(
+        targetPhone
+          ? `Imagen lista · Selecciona WhatsApp (+${targetPhone})`
+          : 'Imagen lista para compartir en WhatsApp'
+      );
+    } else if (result === 'downloaded_and_opened_wa') {
+      onNotify(`Imagen descargada · Abriendo WhatsApp (+${targetPhone})`);
+    } else if (result === 'downloaded') {
+      onNotify('Imagen descargada · Guarda tu número en Contactos');
+    } else if (result === 'error') {
+      onNotify('No se pudo generar la imagen');
+    }
   };
 
   return (
@@ -499,11 +517,16 @@ export function CalculatorModal({
                   </button>
                   <button
                     type="button"
-                    onClick={handleDownloadImage}
+                    onClick={() => void handleShareImage()}
+                    title={
+                      savedPhone
+                        ? `Enviar imagen a +${savedPhone}`
+                        : 'Enviar imagen a tu WhatsApp'
+                    }
                     className="h-11 px-3 rounded-lg border border-[var(--accent-border)] bg-[var(--accent-soft)] text-white hover:border-[var(--accent)] text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer"
                   >
-                    <ImageDown className="w-4 h-4 text-[var(--accent)] shrink-0" aria-hidden="true" />
-                    <span>Imagen</span>
+                    <Share2 className="w-4 h-4 text-[var(--accent)] shrink-0" aria-hidden="true" />
+                    <span>Estado</span>
                   </button>
                   <button
                     type="button"
@@ -520,6 +543,48 @@ export function CalculatorModal({
 
           {tab === 'contacts' && (
             <div className="flex flex-col gap-4">
+              <div className="flex flex-col gap-2 pb-4 border-b border-white/10">
+                <div className="flex items-center justify-between gap-2 text-xs">
+                  <span className="font-semibold text-slate-200">
+                    Mi número para enviar imagen
+                  </span>
+                  <span className="font-mono tabular-nums text-[var(--accent)]">
+                    {savedPhone ? `+${savedPhone}` : 'Sin guardar'}
+                  </span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <label htmlFor="wa-principal-input" className="sr-only">
+                    Número principal de WhatsApp
+                  </label>
+                  <input
+                    id="wa-principal-input"
+                    type="tel"
+                    inputMode="tel"
+                    value={phoneInput}
+                    onChange={(e) => setPhoneInput(e.target.value)}
+                    placeholder="+584120000000"
+                    className="flex-1 h-10 rounded-lg border border-white/15 bg-[var(--surface-input)] px-3 font-mono tabular-nums text-sm text-white outline-none focus:border-[var(--accent)]"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleSavePhone}
+                    className="h-10 px-3 rounded-lg border border-[var(--accent-border)] bg-[var(--accent-soft)] text-slate-100 text-xs font-semibold hover:border-[var(--accent)] whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    Guardar
+                  </button>
+                  {savedPhone && (
+                    <button
+                      type="button"
+                      onClick={handleDeletePhone}
+                      aria-label="Borrar número principal"
+                      className="h-10 w-10 rounded-lg border border-white/12 bg-[var(--surface-input)] text-slate-400 hover:text-white flex items-center justify-center shrink-0 cursor-pointer"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  )}
+                </div>
+              </div>
+
               <form onSubmit={handleAddContact} className="flex flex-col gap-2.5">
                 <p className="text-xs font-semibold text-slate-300">Agregar contacto frecuente</p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -560,36 +625,63 @@ export function CalculatorModal({
                   </p>
                 ) : (
                   <div className="divide-y divide-white/10">
-                    {contacts.map((c) => (
-                      <div key={c.id} className="py-2.5 flex items-center justify-between gap-3">
-                        <button
-                          type="button"
-                          onClick={() => handleSelectContact(c)}
-                          className="min-w-0 text-left flex-1 cursor-pointer hover:opacity-90"
-                        >
-                          <p className="text-sm font-semibold text-white truncate">{c.name}</p>
-                          <p className="text-xs font-mono tabular-nums text-slate-400">+{c.phone}</p>
-                        </button>
-                        <div className="flex items-center gap-1.5 shrink-0">
+                    {contacts.map((c) => {
+                      const isPrincipal = savedPhone === c.phone;
+                      return (
+                        <div key={c.id} className="py-2.5 flex items-center justify-between gap-3">
                           <button
                             type="button"
-                            onClick={() => handleSendWhatsApp(c.phone)}
-                            className="h-9 px-3 rounded-lg border border-[var(--accent-border)] bg-[var(--accent-soft)] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                            onClick={() => handleSelectContact(c)}
+                            className="min-w-0 text-left flex-1 cursor-pointer hover:opacity-90"
                           >
-                            <Send className="w-3.5 h-3.5 text-[var(--accent)]" aria-hidden="true" />
-                            <span>Enviar</span>
+                            <p className="text-sm font-semibold text-white truncate">{c.name}</p>
+                            <p className="text-xs font-mono tabular-nums text-slate-400">
+                              +{c.phone}
+                              {isPrincipal && (
+                                <span className="ml-2 font-sans text-[var(--accent)]">· Principal</span>
+                              )}
+                            </p>
                           </button>
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteContact(c.id)}
-                            aria-label={`Eliminar ${c.name}`}
-                            className="h-9 w-9 rounded-lg border border-white/12 bg-[var(--surface-input)] text-slate-400 hover:text-white flex items-center justify-center cursor-pointer"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                          </button>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => handleSetPrincipalPhone(c.phone, c.name)}
+                              aria-label={
+                                isPrincipal
+                                  ? `${c.name} es tu número principal`
+                                  : `Usar ${c.name} para enviar imagen`
+                              }
+                              title="Usar para enviar la imagen"
+                              className={`h-9 px-2.5 rounded-lg border text-xs font-semibold inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer ${
+                                isPrincipal
+                                  ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
+                                  : 'border-white/12 bg-[var(--surface-input)] text-slate-300 hover:text-white'
+                              }`}
+                            >
+                              <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                              <span>{isPrincipal ? 'Activo' : 'Usar'}</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleSendWhatsApp(c.phone)}
+                              aria-label={`Enviar resumen a ${c.name}`}
+                              className="h-9 px-2.5 rounded-lg border border-[var(--accent-border)] bg-[var(--accent-soft)] text-white text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+                            >
+                              <Send className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" aria-hidden="true" />
+                              <span>Enviar</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteContact(c.id)}
+                              aria-label={`Eliminar ${c.name}`}
+                              className="h-9 w-9 rounded-lg border border-white/12 bg-[var(--surface-input)] text-slate-400 hover:text-white flex items-center justify-center shrink-0 cursor-pointer"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                            </button>
+                          </div>
                         </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
               </div>

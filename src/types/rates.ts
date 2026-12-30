@@ -1,4 +1,4 @@
-export type ThemeMode = 'emerald' | 'midnight' | 'graphite';
+export type ThemeMode = 'emerald' | 'midnight' | 'graphite' | 'monochrome';
 export type CardDensity = 'normal' | 'compact';
 export type DecimalPlaces = 2 | 4;
 export type P2pRowCount = 5 | 10 | 15;

@@ -1,4 +1,4 @@
-import { Calculator, CalendarDays, ImageDown, RefreshCw, Settings } from 'lucide-react';
+import { Calculator, CalendarDays, QrCode, RefreshCw, Settings, Share2 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { CalculatorModal } from '@/src/components/CalculatorModal';
 import { HistoryPanel } from '@/src/components/HistoryPanel';
@@ -9,6 +9,7 @@ import {
 import { LiveChartPanel } from '@/src/components/LiveChartPanel';
 import { MarketSection } from '@/src/components/MarketSection';
 import { OfflineBanner } from '@/src/components/OfflineBanner';
+import { QrShareModal } from '@/src/components/QrShareModal';
 import { SettingsModal } from '@/src/components/SettingsModal';
 import { SpreadPanel } from '@/src/components/SpreadPanel';
 import { StarfieldBackground } from '@/src/components/StarfieldBackground';
@@ -22,7 +23,14 @@ import { usePWAInstall } from '@/src/hooks/usePWAInstall';
 import { useRatesMonitor } from '@/src/hooks/useRatesMonitor';
 import type { ChartPoint } from '@/src/types/extras';
 import type { BcvOverride, MonitorConfig, UsageMetrics } from '@/src/types/rates';
-import { clearChartPoints, loadChartPoints, saveChartPoints } from '@/src/utils/extrasStorage';
+import {
+  clearChartPoints,
+  loadChartPoints,
+  loadWaContacts,
+  loadWaTemplate,
+  renderWaTemplate,
+  saveChartPoints,
+} from '@/src/utils/extrasStorage';
 import {
   applyThemeCssVars,
   fmtBs,
@@ -31,11 +39,13 @@ import {
   fmtTimeVE,
   fmtUsd,
   getCaracasDayKey,
+  normalizeWhatsAppPhone,
 } from '@/src/utils/format';
-import { downloadSummaryCardPng } from '@/src/utils/shareImage';
+import { shareSummaryCardPng } from '@/src/utils/shareImage';
 import {
   loadConfig,
   loadMetrics,
+  loadWaPhone,
   resetConfigAndOverride,
   saveBcvOverride,
   saveConfig,
@@ -48,6 +58,7 @@ export default function App() {
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [calcOpen, setCalcOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [qrOpen, setQrOpen] = useState(false);
   const [installModalOpen, setInstallModalOpen] = useState(false);
   const [installModalStage, setInstallModalStage] = useState<InstallModalStage>('downloading');
   const [welcomeAdOpen, setWelcomeAdOpen] = useState(false);
@@ -152,21 +163,55 @@ export default function App() {
     notify('Gráfica limpiada');
   }, [notify]);
 
-  const handleQuickDownloadImage = useCallback(() => {
-    downloadSummaryCardPng({
-      title: 'Resumen de Tasas',
-      dateLabel: mergedRates.etiquetaBCV || 'Hoy',
-      timeLabel: fmtTimeVE(),
-      usdRate: `${fmtBs(mergedRates.usd, config.decimals)} Bs`,
-      eurRate: `${fmtBs(mergedRates.eur, config.decimals)} Bs`,
-      usdtRate: `${fmtBs(mergedRates.usdtSell, config.decimals)} Bs`,
-      brechaUsd: fmtPct(brechaUsdRatio),
-      brechaEur: fmtPct(brechaEurRatio),
-      btcPrice: fmtUsd(liveBtc.price),
-      accentHex: config.accent,
-      bgCanvasHex: THEME_BASES[config.theme].canvas,
+  const handleQuickShareImage = useCallback(async () => {
+    const savedPhone = loadWaPhone();
+    const fallbackContact = loadWaContacts()[0]?.phone || '';
+    const targetPhone = normalizeWhatsAppPhone(savedPhone || fallbackContact);
+
+    const usdRateTxt = `${fmtBs(mergedRates.usd, config.decimals)} Bs`;
+    const eurRateTxt = `${fmtBs(mergedRates.eur, config.decimals)} Bs`;
+    const usdtRateTxt = `${fmtBs(mergedRates.usdtSell, config.decimals)} Bs`;
+    const dateLabel = mergedRates.etiquetaBCV || 'Hoy';
+
+    const waText = renderWaTemplate(loadWaTemplate(), {
+      fecha: dateLabel,
+      bcv: usdRateTxt,
+      euro: eurRateTxt,
+      usdt: usdtRateTxt,
+      btc: fmtUsd(liveBtc.price),
+      brecha: fmtPct(brechaUsdRatio),
+      monto: '1 divisa',
     });
-    notify('Imagen descargada para estados');
+
+    const result = await shareSummaryCardPng(
+      {
+        title: 'Resumen de Tasas',
+        dateLabel,
+        timeLabel: fmtTimeVE(),
+        usdRate: usdRateTxt,
+        eurRate: eurRateTxt,
+        usdtRate: usdtRateTxt,
+        brechaUsd: fmtPct(brechaUsdRatio),
+        brechaEur: fmtPct(brechaEurRatio),
+        btcPrice: fmtUsd(liveBtc.price),
+        accentHex: config.accent,
+        bgCanvasHex: THEME_BASES[config.theme].canvas,
+      },
+      { waPhone: targetPhone, waText }
+    );
+    if (result === 'shared') {
+      notify(
+        targetPhone
+          ? `Imagen lista · Selecciona WhatsApp (+${targetPhone})`
+          : 'Imagen lista para compartir en WhatsApp'
+      );
+    } else if (result === 'downloaded_and_opened_wa') {
+      notify(`Imagen descargada · Abriendo WhatsApp (+${targetPhone})`);
+    } else if (result === 'downloaded') {
+      notify('Imagen descargada · Guarda tu número en Contactos');
+    } else if (result === 'error') {
+      notify('No se pudo generar la imagen');
+    }
   }, [brechaEurRatio, brechaUsdRatio, config.accent, config.decimals, config.theme, liveBtc.price, mergedRates, notify]);
 
   const handleManualRefresh = useCallback(() => {
@@ -344,47 +389,67 @@ export default function App() {
       <TopBar
         onOpenCalculator={handleOpenCalculator}
         onRefresh={handleManualRefresh}
+        onShare={() => void handleQuickShareImage()}
+        onOpenSettings={() => setSettingsOpen(true)}
         isSyncing={isSyncing || liveP2p.isUpdating}
         showInstallAction={showInstallAction}
         installLabel={installLabel}
         onInstallClick={() => void handleInstallClick()}
       />
 
-      <main className="relative z-10 flex-1 mx-auto w-full max-w-6xl px-4 sm:px-6 py-6 sm:py-8 flex flex-col gap-6">
+      <main className="relative z-10 flex-1 mx-auto w-full max-w-6xl px-4 sm:px-6 pt-2.5 pb-6 sm:pt-5 sm:pb-8 flex flex-col gap-6">
         {/* Quiet workspace metadata & action toolbar */}
         <section
           aria-label="Controles del monitor"
           className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 pb-5 border-b border-white/10"
         >
           <div>
-            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white">
-              Tasas de cambio
-            </h1>
+            <div className="flex flex-wrap items-center justify-between sm:justify-start gap-2 sm:gap-2.5">
+              <h1 className="text-lg sm:text-3xl font-bold tracking-tight text-white">
+                Tasas de cambio
+              </h1>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={handleOpenCalculator}
+                  aria-label="Abrir calculadora"
+                  title="Calculadora rápida"
+                  className="inline-flex items-center justify-center gap-1.5 h-8 px-2 sm:px-3 rounded-lg border border-[var(--accent-border)] bg-[var(--accent-soft)] text-white text-xs font-semibold hover:border-[var(--accent)] transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+                >
+                  <Calculator className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" aria-hidden="true" />
+                  <span className="sm:hidden">Calc</span>
+                  <span className="hidden sm:inline">Calculadora</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setQrOpen(true)}
+                  aria-label="Mostrar código QR de la app"
+                  title="Ver QR para escanear"
+                  className="inline-flex items-center justify-center gap-1.5 h-8 px-2 sm:px-2.5 rounded-lg border border-[var(--accent-border)] bg-[var(--accent-soft)] text-white hover:border-[var(--accent)] text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+                >
+                  <QrCode className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" aria-hidden="true" />
+                  <span>QR</span>
+                </button>
+              </div>
+            </div>
             <p className="mt-1.5 text-xs sm:text-sm text-slate-400 flex flex-wrap items-center gap-x-2 gap-y-1 font-mono tabular-nums">
-              <span className={rates.ok ? 'text-[var(--accent)] font-medium' : 'text-amber-400 font-medium'}>
+              <span className="hidden sm:inline text-white font-medium">
                 {rates.statusText}
               </span>
-              <span aria-hidden="true">·</span>
+              <span className="sm:hidden text-white font-medium font-sans">Fecha-Hora:</span>
+              <span className="hidden sm:inline" aria-hidden="true">·</span>
               <span>{clockText}</span>
-              <span aria-hidden="true">·</span>
-              <span>Corte {rates.etiquetaBCV}</span>
-              <span aria-hidden="true">·</span>
-              <span>Auto {config.intervalMs / 1000}s</span>
+              <span className="hidden sm:inline" aria-hidden="true">·</span>
+              <span className="hidden sm:inline">Corte {rates.etiquetaBCV}</span>
+              <span className="hidden sm:inline" aria-hidden="true">·</span>
+              <span className="hidden sm:inline">Auto {config.intervalMs / 1000}s</span>
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={handleOpenCalculator}
-              className="inline-flex items-center gap-2 min-h-[40px] px-3.5 rounded-lg border border-[var(--accent-border)] bg-[var(--accent-soft)] text-white text-xs font-semibold hover:border-[var(--accent)] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <Calculator className="w-4 h-4 text-[var(--accent)]" aria-hidden="true" />
-              <span>Calculadora</span>
-            </button>
+          <div className="hidden sm:flex flex-wrap items-center gap-2">
 
             <div
-              className="inline-flex items-center gap-0.5 p-0.5 min-h-[40px] rounded-lg border border-white/15 bg-[var(--surface-input)] shrink-0"
+              className="hidden sm:inline-flex items-center gap-0.5 p-0.5 min-h-[40px] rounded-lg border border-white/15 bg-[var(--surface-input)] shrink-0"
               role="group"
               aria-label="Seleccionar día de tasa BCV"
               data-day={dayKey}
@@ -420,19 +485,19 @@ export default function App() {
 
             <button
               type="button"
-              onClick={handleQuickDownloadImage}
-              aria-label="Descargar imagen de resumen para estados"
-              title="Descargar imagen para estados"
-              className="inline-flex items-center justify-center w-10 h-10 rounded-lg border border-white/15 bg-[var(--surface-item)] text-slate-200 hover:border-[var(--accent-border)] transition-colors shrink-0 cursor-pointer"
+              onClick={() => void handleQuickShareImage()}
+              aria-label="Enviar imagen a mi WhatsApp"
+              title="Enviar imagen a mi WhatsApp"
+              className="hidden sm:inline-flex items-center justify-center w-10 h-10 rounded-lg border border-white/15 bg-[var(--surface-item)] text-slate-200 hover:border-[var(--accent-border)] transition-colors shrink-0 cursor-pointer"
             >
-              <ImageDown className="w-4 h-4 text-[var(--accent)]" aria-hidden="true" />
+              <Share2 className="w-4 h-4 text-[var(--accent)]" aria-hidden="true" />
             </button>
 
             <button
               type="button"
               onClick={handleManualRefresh}
               aria-label="Sincronizar tasas ahora"
-              className="inline-flex items-center justify-center w-10 h-10 rounded-lg border border-white/15 bg-[var(--surface-item)] text-slate-200 hover:border-[var(--accent-border)] transition-colors shrink-0 cursor-pointer"
+              className="hidden sm:inline-flex items-center justify-center w-10 h-10 rounded-lg border border-white/15 bg-[var(--surface-item)] text-slate-200 hover:border-[var(--accent-border)] transition-colors shrink-0 cursor-pointer"
             >
               <RefreshCw
                 className={`w-4 h-4 ${isSyncing || liveP2p.isUpdating ? 'animate-spin text-[var(--accent)]' : ''}`}
@@ -444,7 +509,7 @@ export default function App() {
               type="button"
               onClick={() => setSettingsOpen(true)}
               aria-label="Abrir configuración"
-              className="inline-flex items-center justify-center w-10 h-10 rounded-lg border border-white/15 bg-[var(--surface-item)] text-slate-200 hover:border-[var(--accent-border)] transition-colors shrink-0 cursor-pointer"
+              className="hidden sm:inline-flex items-center justify-center w-10 h-10 rounded-lg border border-white/15 bg-[var(--surface-item)] text-slate-200 hover:border-[var(--accent-border)] transition-colors shrink-0 cursor-pointer"
             >
               <Settings className="w-4 h-4" aria-hidden="true" />
             </button>
@@ -559,6 +624,14 @@ export default function App() {
         onStageChange={setInstallModalStage}
         onConfirmInstall={() => void handleInstallClick()}
         onClose={() => setInstallModalOpen(false)}
+      />
+      <QrShareModal
+        open={qrOpen}
+        url="https://monitorkdms.ai.studio/"
+        accentHex={config.accent}
+        bgCanvasHex={THEME_BASES[config.theme].canvas}
+        onClose={() => setQrOpen(false)}
+        onNotify={notify}
       />
       <OfflineBanner />
       <Toast message={toastMsg} />

@@ -169,10 +169,16 @@ export function SettingsModal({
                     value={config.theme}
                     onChange={(e) => {
                       const nextTheme = e.target.value as ThemeMode;
-                      onUpdateConfig({
+                      const updates: Partial<MonitorConfig> = {
                         theme: nextTheme,
                         cardTint: THEME_BASES[nextTheme].cardTint,
-                      });
+                      };
+                      if (nextTheme === 'monochrome') {
+                        updates.accent = '#f4f4f5';
+                      } else if (config.theme === 'monochrome' && config.accent.toLowerCase() === '#f4f4f5') {
+                        updates.accent = '#10b981';
+                      }
+                      onUpdateConfig(updates);
                     }}
                     className="h-9 rounded-lg border border-white/15 bg-[var(--surface-input)] px-3 text-xs font-medium text-white outline-none focus:border-[var(--accent)]"
                   >
