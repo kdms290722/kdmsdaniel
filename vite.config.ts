@@ -27,14 +27,14 @@ export default defineConfig(() => {
         manifest: {
           id: '/',
           lang: 'es',
-          name: 'Monitor de Tasas',
-          short_name: 'KDMS Tasas',
+          name: '$K3$',
+          short_name: '$K3$',
           description: 'Monitor de tasas USDT P2P, BCV Dólar, BCV Euro y BTC con calculadora rápida.',
           start_url: '/',
           scope: '/',
           display: 'standalone',
           orientation: 'portrait',
-          background_color: '#030b09',
+          background_color: '#00041A',
           theme_color: '#10b981',
           icons: [
             {
