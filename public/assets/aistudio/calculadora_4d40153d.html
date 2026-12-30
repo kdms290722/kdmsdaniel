@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Calculadora Rápida</title>
+    <style>
+        :root {
+            --accent: #10b981;
+            --accent-soft: rgba(16, 185, 129, 0.16);
+            --accent-border: rgba(16, 185, 129, 0.38);
+            --surface: #071915;
+            --surface-card: rgba(7, 26, 22, 0.94);
+            --surface-input: rgba(4, 15, 12, 0.94);
+            --border-subtle: rgba(148, 163, 184, 0.2);
+            --text-main: #f1f5f9;
+            --text-muted: #94a3b8;
+            --blue-base: #3b82f6;
+        }
+
+        *, *::before, *::after { box-sizing: border-box; }
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            background: transparent;
+            color: var(--text-main);
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            overflow: hidden;
+            scrollbar-width: none;
+            -ms-overflow-style: none;
+        }
+
+        html::-webkit-scrollbar,
+        body::-webkit-scrollbar,
+        #calcRoot::-webkit-scrollbar {
+            display: none;
+            width: 0;
+            height: 0;
+        }
+
+        .calc-card {
+            background: linear-gradient(170deg, rgba(11, 36, 30, 0.98), var(--surface));
+            border: 1px solid var(--accent-border);
+            border-radius: 20px;
+            padding: 12px 14px;
+            display: flex;
+            flex-direction: column;
+
+            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+            overflow: hidden;
+        }
+
+        .calc-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+
+        .calc-title {
+            margin: 0;
+            font-size: 15px;
+            font-weight: 800;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .calc-close {
+            width: 28px;
+            height: 28px;
+            border-radius: 999px;
+            border: 1px solid var(--border-subtle);
+            background: var(--surface-input);
+            color: var(--text-main);
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        .input-row {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) 40px;
+            gap: 7px;
+            align-items: center;
+        }
+
+        .amount-input {
+            width: 100%;
+            height: 38px;
+            border-radius: 12px;
+            border: 1px solid var(--border-subtle);
+            background: var(--surface-input);
+            color: var(--text-main);
+            font-size: 17px;
+            font-weight: 800;
+            padding: 0 12px;
+            font-variant-numeric: tabular-nums;
+            outline: none;
+        }
+
+        .amount-input:focus { border-color: var(--accent); }
+
+        .swap-btn {
+            width: 40px;
+            height: 38px;
+            border-radius: 12px;
+            border: 1px solid var(--border-subtle);
+            background: var(--surface-input);
+            color: var(--text-main);
+            font-size: 16px;
+            cursor: pointer;
+        }
+
+        .presets-row {
+            display: grid;
+            grid-template-columns: repeat(6, minmax(0, 1fr));
+            gap: 5px;
+        }
+
+        .preset-btn {
+            height: 28px;
+            border-radius: 9px;
+            border: 1px solid var(--border-subtle);
+            background: var(--surface-input);
+            color: var(--text-main);
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .preset-btn.active {
+            border-color: var(--accent);
+            background: var(--accent-soft);
+            color: #d1fae5;
+        }
+
+        .rate-card {
+            background: var(--surface-card);
+            border: 1px solid var(--accent-border);
+            border-radius: 13px;
+            padding: 9px 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+            cursor: pointer;
+            position: relative;
+            overflow: hidden;
+            transition: transform 0.12s ease, border-color 0.15s ease;
+        }
+
+        .rate-card:active { transform: scale(0.99); }
+
+        .rate-card.is-base::before {
+            content: "";
+            position: absolute;
+            left: 0;
+            top: 0;
+            bottom: 0;
+            width: 4px;
+            background: var(--blue-base);
+        }
+
+        .rate-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+            font-size: 10.5px;
+            font-weight: 800;
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+            color: var(--text-muted);
+        }
+
+        .badge {
+            font-size: 10px;
+            font-weight: 800;
+            padding: 1.5px 7px;
+            border-radius: 999px;
+            background: rgba(148, 163, 184, 0.16);
+            color: var(--text-main);
+        }
+
+        .badge.base {
+            background: rgba(59, 130, 246, 0.22);
+            color: #93c5fd;
+        }
+
+        .badge.pct {
+            background: rgba(16, 185, 129, 0.18);
+            color: #6ee7b7;
+        }
+
+        .rate-amount {
+            font-size: 19px;
+            font-weight: 800;
+            font-variant-numeric: tabular-nums;
+            line-height: 1.12;
+        }
+
+        .rate-sub {
+            font-size: 10.5px;
+            color: var(--text-muted);
+            font-variant-numeric: tabular-nums;
+        }
+
+        .bottom-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 8px;
+        }
+
+        .wa-box {
+            background: var(--surface-input);
+            border: 1px solid var(--border-subtle);
+            border-radius: 13px;
+            padding: 9px 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .wa-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            font-size: 10.5px;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--accent);
+        }
+
+        .wa-phone-row {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) auto auto;
+            gap: 6px;
+        }
+
+        .wa-input {
+            height: 34px;
+            border-radius: 9px;
+            border: 1px solid var(--border-subtle);
+            background: var(--surface);
+            color: var(--text-main);
+            font-size: 13px;
+            font-weight: 700;
+            padding: 0 10px;
+            font-variant-numeric: tabular-nums;
+            outline: none;
+        }
+
+        .wa-input:focus { border-color: var(--accent); }
+
+        .wa-btn-mini {
+            height: 34px;
+            padding: 0 10px;
+            border-radius: 9px;
+            border: 1px solid var(--accent-border);
+            background: var(--accent-soft);
+            color: var(--text-main);
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+
+        .wa-btn-ghost {
+            border-color: var(--border-subtle);
+            background: var(--surface);
+            color: var(--text-muted);
+        }
+
+        .wa-actions {
+            display: grid;
+            grid-template-columns: 1fr auto;
+            gap: 6px;
+        }
+
+        .wa-send-btn {
+            height: 36px;
+            border: none;
+            border-radius: 10px;
+            background: var(--accent);
+            color: #04130e;
+            font-size: 12.5px;
+            font-weight: 800;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+        }
+
+        .calc-foot {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            font-size: 11px;
+            color: var(--text-muted);
+            min-height: 15px;
+        }
+
+        .calc-toast {
+            color: var(--accent);
+            font-weight: 700;
+        }
+    </style>
+</head>
+<body>
+    <div id="calcRoot" class="calc-card">
+        <div class="calc-head">
+            <h2 class="calc-title">🧾 Calculadora Rápida</h2>
+            <button type="button" class="calc-close" title="Cerrar" onclick="cerrarCalc()">✕</button>
+        </div>
+
+        <div class="input-row">
+            <input id="calcAmount" class="amount-input" type="number" step="any" min="0" value="1" oninput="marcarPresetActivo(null); recalcular()">
+            <button type="button" class="swap-btn" title="Invertir sentido (Divisa ↔ Bs)" onclick="invertirSentido()">⇄</button>
+        </div>
+
+        <div class="presets-row">
+            <button type="button" class="preset-btn active" data-val="1" onclick="usarPreset(1)">1</button>
+            <button type="button" class="preset-btn" data-val="5" onclick="usarPreset(5)">5</button>
+            <button type="button" class="preset-btn" data-val="10" onclick="usarPreset(10)">10</button>
+            <button type="button" class="preset-btn" data-val="50" onclick="usarPreset(50)">50</button>
+            <button type="button" class="preset-btn" data-val="100" onclick="usarPreset(100)">100</button>
+            <button type="button" class="preset-btn" data-val="500" onclick="usarPreset(500)">500</button>
+        </div>
+
+        <!-- 1. Arriba: BCV Dólar -->
+        <div class="rate-card is-base" onclick="copiarTarjeta('USD')">
+            <div class="rate-head">
+                <span>BCV DÓLAR</span>
+                <span class="badge base">Base</span>
+            </div>
+            <div id="usdCalcVal" class="rate-amount">950,05 Bs</div>
+            <div id="usdRateSub" class="rate-sub">Tasa: 950,05 Bs</div>
+        </div>
+
+        <!-- 2. Abajo: BCV Euro (izq) | Binance USDT Venta (der) -->
+        <div class="bottom-grid">
+            <div class="rate-card" onclick="copiarTarjeta('EUR')">
+                <div class="rate-head">
+                    <span>BCV EURO</span>
+                    <span id="eurPctBadge" class="badge pct">+6.7%</span>
+                </div>
+                <div id="eurCalcVal" class="rate-amount">1.013,56 Bs</div>
+                <div id="eurRateSub" class="rate-sub">Tasa: 1.013,56 Bs</div>
+            </div>
+
+            <div class="rate-card" onclick="copiarTarjeta('USDT')">
+                <div class="rate-head">
+                    <span>BINANCE SELL</span>
+                    <span id="usdtPctBadge" class="badge pct">+15.7%</span>
+                </div>
+                <div id="usdtCalcVal" class="rate-amount">1.099,53 Bs</div>
+                <div id="usdtRateSub" class="rate-sub">Tasa: 1.099,53 Bs</div>
+            </div>
+        </div>
+
+        <!-- 3. Guardar número y enviar resumen por WhatsApp -->
+        <div class="wa-box">
+            <div class="wa-head">
+                <span>WhatsApp • Resumen</span>
+                <span id="waSavedState">Sin guardar</span>
+            </div>
+            <div class="wa-phone-row">
+                <input id="waPhone" class="wa-input" type="tel" inputmode="tel" placeholder="+584120000000" aria-label="Número de WhatsApp">
+                <button type="button" class="wa-btn-mini" onclick="guardarNumeroWA()">Guardar</button>
+                <button type="button" class="wa-btn-mini wa-btn-ghost" onclick="borrarNumeroWA()">Borrar</button>
+            </div>
+            <div class="wa-actions">
+                <button type="button" class="wa-send-btn" onclick="enviarResumenWhatsApp()">➤ Enviar por WhatsApp</button>
+                <button type="button" class="wa-btn-mini wa-btn-ghost" onclick="copiarResumen()">Copiar</button>
+            </div>
+            <div class="wa-actions">
+                
+            </div>
+        </div>
+
+
+
+    </div>
+
+    <script>
+        const WA_STORAGE_KEY = 'kdms_calc_wa_phone';
+
+        let tasas = {
+            usd: 950.0484,
+            eur: 1013.5591,
+            usdtSell: 1099.53
+        };
+        let modoInverso = false;
+        let feedbackTimer = null;
+        let ultimoResumenTexto = '';
+
+        function fmtNum(val) {
+            if (typeof val !== 'number' || !Number.isFinite(val)) return '--';
+            return val.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        }
+
+        function setFeedback(msg) {
+            const el = document.getElementById('calcFeedback');
+            if (!el) return;
+            el.textContent = msg;
+            clearTimeout(feedbackTimer);
+            feedbackTimer = setTimeout(() => { el.textContent = ''; }, 1800);
+        }
+
+        function normalizarTelefonoWA(raw) {
+            let digits = String(raw || '').replace(/\D+/g, '');
+            if (!digits) return '';
+            if (digits.startsWith('00')) digits = digits.slice(2);
+            if (digits.length === 10 && digits.startsWith('4')) {
+                digits = '58' + digits;
+            } else if (digits.length === 11 && digits.startsWith('04')) {
+                digits = '58' + digits.slice(1);
+            }
+            return digits;
+        }
+
+        function actualizarEstadoGuardado(phoneDigits) {
+            const el = document.getElementById('waSavedState');
+            if (!el) return;
+            el.textContent = phoneDigits ? `Guardado: +${phoneDigits}` : 'Sin guardar';
+        }
+
+        function cargarNumeroWA() {
+            const saved = normalizarTelefonoWA(localStorage.getItem(WA_STORAGE_KEY) || '');
+            const input = document.getElementById('waPhone');
+            if (input && saved) input.value = `+${saved}`;
+            actualizarEstadoGuardado(saved);
+        }
+
+        function guardarNumeroWA() {
+            const input = document.getElementById('waPhone');
+            const digits = normalizarTelefonoWA(input?.value || '');
+            if (!digits || digits.length < 8) {
+                setFeedback('Número inválido');
+                return;
+            }
+            localStorage.setItem(WA_STORAGE_KEY, digits);
+            if (input) input.value = `+${digits}`;
+            actualizarEstadoGuardado(digits);
+            setFeedback('Número guardado');
+        }
+
+        function borrarNumeroWA() {
+            localStorage.removeItem(WA_STORAGE_KEY);
+            const input = document.getElementById('waPhone');
+            if (input) input.value = '';
+            actualizarEstadoGuardado('');
+            setFeedback('Número borrado');
+        }
+
+        function marcarPresetActivo(val) {
+            document.querySelectorAll('.preset-btn').forEach((btn) => {
+                btn.classList.toggle('active', val !== null && Number(btn.dataset.val) === Number(val));
+            });
+        }
+
+        function usarPreset(val) {
+            const input = document.getElementById('calcAmount');
+            if (input) input.value = String(val);
+            marcarPresetActivo(val);
+            recalcular();
+        }
+
+        function invertirSentido() {
+            modoInverso = !modoInverso;
+            recalcular();
+            setFeedback(modoInverso ? 'Modo: Bs → Divisa' : 'Modo: Divisa → Bs');
+        }
+
+        function calcMonto(tasa, monto) {
+            if (!tasa || tasa <= 0 || !Number.isFinite(monto)) return null;
+            return modoInverso ? monto / tasa : monto * tasa;
+        }
+
+        function recalcular() {
+            const raw = Number(document.getElementById('calcAmount')?.value);
+            const monto = Number.isFinite(raw) && raw >= 0 ? raw : 0;
+
+            const usdVal = calcMonto(tasas.usd, monto);
+            const eurVal = calcMonto(tasas.eur, monto);
+            const usdtVal = calcMonto(tasas.usdtSell, monto);
+
+            const sufijo = modoInverso ? '' : ' Bs';
+            const prefUsd = modoInverso ? 'USD ' : '';
+            const prefEur = modoInverso ? 'EUR ' : '';
+            const prefUsdt = modoInverso ? 'USDT ' : '';
+
+            const usdTxt = `${prefUsd}${fmtNum(usdVal)}${sufijo}`;
+            const eurTxt = `${prefEur}${fmtNum(eurVal)}${sufijo}`;
+            const usdtTxt = `${prefUsdt}${fmtNum(usdtVal)}${sufijo}`;
+
+            document.getElementById('usdCalcVal').textContent = usdTxt;
+            document.getElementById('eurCalcVal').textContent = eurTxt;
+            document.getElementById('usdtCalcVal').textContent = usdtTxt;
+
+            document.getElementById('usdRateSub').textContent = `Tasa: ${fmtNum(tasas.usd)} Bs`;
+            document.getElementById('eurRateSub').textContent = `Tasa: ${fmtNum(tasas.eur)} Bs`;
+            document.getElementById('usdtRateSub').textContent = `Tasa: ${fmtNum(tasas.usdtSell)} Bs`;
+
+            if (tasas.usd && tasas.eur) {
+                const pctEur = ((tasas.eur - tasas.usd) / tasas.usd) * 100;
+                document.getElementById('eurPctBadge').textContent = `${pctEur >= 0 ? '+' : ''}${pctEur.toFixed(1)}%`;
+            }
+            if (tasas.usd && tasas.usdtSell) {
+                const pctUsdt = ((tasas.usdtSell - tasas.usd) / tasas.usd) * 100;
+                document.getElementById('usdtPctBadge').textContent = `${pctUsdt >= 0 ? '+' : ''}${pctUsdt.toFixed(1)}%`;
+            }
+
+            ultimoResumenTexto = `Resumen!!\nBCV: ${usdTxt}\nEuro: ${eurTxt}\nBinance: ${usdtTxt}`;
+            reportarAltura();
+        }
+
+        function copiarTexto(texto, etiqueta) {
+            if (!texto || texto.includes('--')) return;
+            navigator.clipboard?.writeText(texto).then(() => setFeedback(`Copiado ${etiqueta}`));
+        }
+
+        function copiarTarjeta(tipo) {
+            const mapa = {
+                USD: ['usdCalcVal', 'BCV Dólar'],
+                EUR: ['eurCalcVal', 'BCV Euro'],
+                USDT: ['usdtCalcVal', 'Binance SELL']
+            };
+            const item = mapa[tipo];
+            if (!item) return;
+            copiarTexto(document.getElementById(item[0])?.textContent || '', item[1]);
+        }
+
+        function copiarResumen() {
+            copiarTexto(ultimoResumenTexto, 'resumen');
+        }
+
+        function abrirEnlaceSinSalir(url) {
+            const link = document.createElement('a');
+            link.href = url;
+            link.target = '_blank';
+            link.rel = 'noopener noreferrer';
+            link.style.display = 'none';
+            document.body.appendChild(link);
+            link.click();
+            setTimeout(() => link.remove(), 250);
+        }
+
+        function enviarResumenWhatsApp() {
+            const input = document.getElementById('waPhone');
+            const digits = normalizarTelefonoWA(input?.value || localStorage.getItem(WA_STORAGE_KEY) || '');
+            if (!digits || digits.length < 8) {
+                setFeedback('Escribe un número primero');
+                input?.focus();
+                return;
+            }
+            localStorage.setItem(WA_STORAGE_KEY, digits);
+            if (input) input.value = `+${digits}`;
+            actualizarEstadoGuardado(digits);
+
+            navigator.clipboard?.writeText(ultimoResumenTexto).catch(() => {});
+
+            const url = `https://wa.me/${digits}?text=${encodeURIComponent(ultimoResumenTexto)}`;
+            try {
+                window.parent?.postMessage({ type: 'CALC_WA_SENT', phone: digits, text: ultimoResumenTexto, url }, '*');
+            } catch (_) {}
+
+            abrirEnlaceSinSalir(url);
+            setFeedback('Enviado • Resumen copiado');
+        }
+
+        function cerrarCalc() {
+            window.parent?.postMessage({ type: 'CALC_CLOSE' }, '*');
+        }
+
+        function reportarAltura() {
+            const h = document.getElementById('calcRoot')?.offsetHeight;
+            if (typeof h === 'number' && h > 0) {
+                window.parent?.postMessage({ type: 'CALC_HEIGHT', height: h + 4 }, '*');
+            }
+        }
+
+        window.addEventListener('message', (ev) => {
+            const data = ev.data || {};
+            if (data.type === 'TASAS_SYNC' && data.tasas) {
+                if (typeof data.tasas.usd === 'number' && data.tasas.usd > 0) tasas.usd = data.tasas.usd;
+                if (typeof data.tasas.eur === 'number' && data.tasas.eur > 0) tasas.eur = data.tasas.eur;
+                const sell = data.tasas.usdtSell ?? data.tasas.usdtBuy;
+                if (typeof sell === 'number' && sell > 0) tasas.usdtSell = sell;
+                recalcular();
+            }
+        });
+
+        cargarNumeroWA();
+        recalcular();
+        window.addEventListener('load', () => {
+            reportarAltura();
+            if (window.ResizeObserver && document.getElementById('calcRoot')) {
+                new ResizeObserver(reportarAltura).observe(document.getElementById('calcRoot'));
+            }
+        });
+    </script>
+</body>
+</html>

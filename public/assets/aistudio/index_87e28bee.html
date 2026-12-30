@@ -1,0 +1,969 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#10b981">
+    <title>Monitor de Tasas</title>
+    <link rel="manifest" href="./manifest.webmanifest">
+    <script>
+        window.__deferredInstallPrompt = window.__deferredInstallPrompt || null;
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            window.__deferredInstallPrompt = e;
+            window.dispatchEvent(new CustomEvent('pwa-install-ready'));
+        });
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --accent: #10b981;
+            --accent-soft: rgba(16, 185, 129, 0.16);
+            --accent-border: rgba(16, 185, 129, 0.36);
+            --bg-canvas-bottom: #030b09;
+            --surface-modal: #081a16;
+            --surface-item: rgba(5, 18, 15, 0.9);
+            --bg-card: rgba(6, 22, 18, 0.88);
+            --bg-hero-end: rgba(5, 19, 16, 0.94);
+            --bg-tile: rgba(6, 23, 19, 0.86);
+            --border-subtle: rgba(148, 163, 184, 0.18);
+            --text-main: #f1f5f9;
+            --text-muted: #94a3b8;
+            --warn: #f59e0b;
+            --radius-xl: 18px;
+            --radius-lg: 16px;
+            --radius-md: 12px;
+        }
+
+        body[data-theme="midnight"] { --bg-canvas-bottom: #03060c; --surface-modal: #091324; --surface-item: rgba(5, 11, 22, 0.9); }
+        body[data-theme="graphite"] { --bg-canvas-bottom: #090b0d; --surface-modal: #151a1e; --surface-item: rgba(10, 13, 16, 0.92); }
+        body[data-density="compact"] .hero-card,
+        body[data-density="compact"] .rate-card,
+        body[data-density="compact"] .panel-card { padding: 12px; gap: 9px; }
+        body.hide-stars #bg-stars { display: none; }
+        body.hide-brecha #brechaPanel { display: none; }
+        body.hide-history #historyPanel { display: none; }
+        body.no-flash .flash-cambio { animation: none !important; }
+
+        *, *::before, *::after { box-sizing: border-box; }
+
+        #bg-stars { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; background: var(--bg-canvas-bottom); }
+
+        body {
+            margin: 0; min-height: 100vh; padding: 18px 14px 36px;
+            font-family: 'Inter', system-ui, -apple-system, sans-serif; color: var(--text-main);
+            background: radial-gradient(circle at 50% -10%, var(--accent-soft), transparent 58%), linear-gradient(180deg, rgba(4, 15, 12, 0.72) 0%, rgba(3, 10, 8, 0.9) 100%);
+            display: flex; justify-content: center; align-items: flex-start;
+        }
+
+        .app-shell { width: 100%; max-width: 1120px; display: flex; flex-direction: column; gap: 12px; }
+        .nav-iframe { width: 100%; height: 118px; border: none; background: transparent; display: block; overflow: visible; }
+        .toolbar-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+        .toolbar-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+        .market-layout { display: flex; flex-direction: column; gap: 12px; }
+
+        .hero-card {
+            background: linear-gradient(160deg, var(--accent-soft), var(--bg-hero-end));
+            border: 1px solid var(--accent-border);
+            border-radius: var(--radius-xl); padding: 18px 20px;
+            display: flex; flex-direction: column; justify-content: space-between; gap: 12px;
+        }
+        .hero-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+        .btc-pill {
+            display: inline-flex; align-items: center; gap: 7px;
+            background: rgba(6, 28, 22, 0.9); border: 1px solid var(--accent-border);
+            color: var(--accent); padding: 5px 12px; border-radius: 999px;
+            font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums;
+        }
+        .side-pill {
+            display: inline-flex; align-items: center;
+            background: rgba(16, 185, 129, 0.16); color: var(--accent);
+            border: 1px solid var(--accent-border); border-radius: 999px;
+            padding: 5px 12px; font-size: 12px; font-weight: 700;
+        }
+        .pair-label { font-size: 14px; font-weight: 600; color: var(--text-main); opacity: 0.92; }
+        .hero-main { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+        .hero-value { font-size: 36px; font-weight: 800; font-variant-numeric: tabular-nums; display: flex; align-items: baseline; gap: 8px; }
+        .hero-value span.unit { font-size: 18px; color: var(--accent); }
+        .copy-icon-btn {
+            width: 46px; height: 42px; border-radius: 12px;
+            border: 1px solid var(--accent-border); background: var(--surface-item);
+            color: var(--accent); font-size: 17px; cursor: pointer;
+        }
+        .hero-meta { font-size: 12px; color: var(--text-muted); }
+
+        .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+        .rate-card {
+            background: var(--bg-card); border: 1px solid var(--accent-border);
+            border-radius: var(--radius-lg); padding: 16px 18px;
+            display: flex; flex-direction: column; justify-content: space-between; gap: 12px;
+        }
+        .rate-card-head { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+        .currency-badge {
+            width: 34px; height: 34px; border-radius: 10px;
+            background: var(--accent-soft); border: 1px solid var(--accent-border);
+            color: var(--accent); font-weight: 800; font-size: 15px; display: grid; place-items: center;
+        }
+        .pill-muted {
+            font-size: 11px; font-weight: 700; color: var(--text-muted);
+            background: var(--surface-item); border: 1px solid var(--border-subtle);
+            padding: 4px 9px; border-radius: 999px; white-space: nowrap;
+        }
+        .pill-muted.ok { color: var(--accent); border-color: var(--accent-border); background: var(--accent-soft); }
+        .rate-title { font-size: 13px; font-weight: 600; color: var(--text-main); opacity: 0.92; }
+        .rate-value { font-size: 26px; font-weight: 800; font-variant-numeric: tabular-nums; display: flex; align-items: baseline; gap: 6px; }
+        .rate-value span.unit { font-size: 14px; color: var(--accent); }
+        .btn-copy-wide {
+            width: 100%; padding: 10px 12px; border-radius: 11px;
+            border: 1px solid var(--accent-border); background: rgba(5, 20, 17, 0.9);
+            color: var(--text-main); font-size: 13px; font-weight: 700; cursor: pointer;
+        }
+
+        .panel-card {
+            background: var(--bg-card); border: 1px solid var(--accent-border);
+            border-radius: var(--radius-lg); padding: 16px 18px;
+            display: flex; flex-direction: column; gap: 12px;
+        }
+        .panel-head {
+            display: flex; justify-content: space-between; align-items: center;
+            font-size: 12px; font-weight: 700; letter-spacing: 0.06em;
+            text-transform: uppercase; color: var(--accent);
+        }
+        .brecha-tile {
+            background: var(--bg-tile); border: 1px solid var(--accent-border);
+            border-radius: var(--radius-md); padding: 14px 16px;
+            display: flex; flex-direction: column; gap: 4px;
+        }
+        .brecha-label { font-size: 13px; color: var(--text-muted); font-weight: 600; }
+        .brecha-pct { font-size: 22px; font-weight: 800; color: var(--warn); font-variant-numeric: tabular-nums; }
+        .brecha-pct.positive { color: var(--accent); }
+        .brecha-diff { font-size: 12px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+
+        .link-btn { background: none; border: none; color: var(--accent); font-size: 12px; font-weight: 700; cursor: pointer; padding: 0; }
+        .history-list { font-size: 13px; color: var(--text-muted); display: flex; flex-direction: column; gap: 5px; font-variant-numeric: tabular-nums; }
+
+        .btn-ghost {
+            background: var(--surface-item); color: var(--text-main);
+            border: 1px solid var(--border-subtle); padding: 8px 14px;
+            border-radius: 999px; font-size: 12px; font-weight: 700; cursor: pointer;
+        }
+        .btn-ghost.active-futuro { border-color: var(--accent-border); color: #d1fae5; background: rgba(16, 185, 129, 0.16); }
+        .btn-accent { background: var(--accent); color: #04130e; border: none; padding: 10px 14px; border-radius: 10px; font-size: 13px; font-weight: 800; cursor: pointer; }
+
+        .flash-cambio { animation: flashColor 0.45s ease; }
+        @keyframes flashColor { 0% { color: var(--accent); transform: scale(1.03); } 100% { color: inherit; transform: scale(1); } }
+        #statusText, #timestamp { display: none; }
+
+        #toast-aviso {
+            position: fixed; top: 20px; left: 50%; transform: translateX(-50%);
+            background: var(--surface-modal); color: #fff;
+            border: 1px solid var(--accent-border); border-left: 4px solid var(--accent);
+            padding: 10px 18px; border-radius: 999px; font-size: 13px; font-weight: 700;
+            display: none; z-index: 2000;
+        }
+
+        .modal { display: none; position: fixed; inset: 0; background: rgba(2, 6, 6, 0.78); backdrop-filter: blur(5px); justify-content: center; align-items: flex-start; z-index: 1000; padding: 16px; overflow-y: auto; }
+
+        /* Anuncio centrado de 3s */
+        .ad-center-modal {
+            display: none; position: fixed; inset: 0;
+            background: rgba(2, 6, 6, 0.76); backdrop-filter: blur(6px);
+            justify-content: center; align-items: center; z-index: 1600; padding: 18px;
+        }
+        .ad-center-modal.open { display: flex; }
+
+        .ad-center-card {
+            width: 100%; max-width: 390px;
+            background: linear-gradient(160deg, var(--accent-soft), var(--surface-modal));
+            border: 1px solid var(--accent-border); border-radius: var(--radius-xl);
+            padding: 22px 20px; display: flex; flex-direction: column; gap: 12px;
+            text-align: center; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+        }
+        .ad-center-badge {
+            align-self: center; font-size: 11px; font-weight: 800; color: var(--accent);
+            background: var(--surface-item); border: 1px solid var(--accent-border);
+            border-radius: 999px; padding: 4px 12px; font-variant-numeric: tabular-nums;
+        }
+        .ad-center-title { margin: 0; font-size: 18px; font-weight: 800; }
+        .ad-center-desc { margin: 0; font-size: 13px; color: var(--text-muted); line-height: 1.5; }
+
+        .calc-frame-wrap { width: 100%; max-width: 476px; }
+        .calc-iframe { width: 100%; height: 430px; border: none; border-radius: var(--radius-xl); background: transparent; display: block; }
+
+        .settings-card {
+            width: 100%; max-width: 460px; margin: 16px 0 28px;
+            background: var(--surface-modal); border: 1px solid var(--accent-border);
+            border-radius: var(--radius-xl); padding: 18px;
+            display: flex; flex-direction: column; gap: 14px;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+        }
+        .settings-head { display: flex; justify-content: space-between; align-items: center; }
+        .settings-head h2 { margin: 0; font-size: 17px; font-weight: 800; }
+        .settings-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+        .tab-btn {
+            background: var(--surface-item); color: var(--text-muted);
+            border: 1px solid var(--border-subtle); border-radius: 10px;
+            padding: 8px 6px; font-size: 12px; font-weight: 700; cursor: pointer;
+        }
+        .tab-btn.active { color: var(--accent); border-color: var(--accent-border); background: var(--accent-soft); }
+        .settings-pane { display: none; flex-direction: column; gap: 12px; }
+        .settings-pane.active { display: flex; }
+        .settings-group { display: flex; flex-direction: column; gap: 8px; }
+        .settings-label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); }
+        .settings-row {
+            display: flex; justify-content: space-between; align-items: center; gap: 12px;
+            background: var(--surface-item); border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-md); padding: 10px 12px; font-size: 13px;
+        }
+        .settings-select, .settings-input {
+            background: var(--surface-modal); color: var(--text-main);
+            border: 1px solid var(--border-subtle); border-radius: 8px;
+            padding: 6px 10px; font-size: 13px; font-weight: 600;
+        }
+        .settings-input { width: 122px; text-align: right; font-variant-numeric: tabular-nums; }
+        .settings-toggle { width: 18px; height: 18px; accent-color: var(--accent); cursor: pointer; }
+        .settings-grid-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+
+        .color-swatches { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+        .swatch-btn {
+            width: 22px; height: 22px; border-radius: 999px;
+            border: 2px solid rgba(255, 255, 255, 0.22); cursor: pointer; padding: 0;
+        }
+        .swatch-btn.active { border-color: #fff; transform: scale(1.15); }
+        .color-picker {
+            width: 28px; height: 24px; border: 1px solid var(--border-subtle);
+            border-radius: 6px; background: transparent; padding: 0; cursor: pointer;
+        }
+        .diag-box {
+            background: var(--surface-item); border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-md); padding: 10px 12px;
+            font-size: 12px; color: var(--text-muted); line-height: 1.5;
+            font-variant-numeric: tabular-nums;
+        }
+        .settings-footer { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding-top: 4px; }
+
+        @media (min-width: 860px) {
+            body { padding: 20px 24px 40px; }
+            .market-layout {
+                display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.15fr);
+                gap: 12px; align-items: stretch;
+            }
+            .market-layout .grid-2 { height: 100%; }
+        }
+    </style>
+</head>
+<body>
+    <canvas id="bg-stars" aria-hidden="true"></canvas>
+
+    <div class="app-shell">
+        <iframe id="navFrame" class="nav-iframe" src="navegador.html" title="Barra superior del monitor"></iframe>
+        <span id="statusText">Sincronizando...</span>
+        <span id="timestamp">Act: --:--</span>
+
+        <div class="toolbar-row">
+            <span id="bcvCorteLabel" class="hero-meta">Corte BCV: Futuro (29 Dic) • Auto 10s</span>
+            <div class="toolbar-actions">
+                <button id="btnSyncMercado" type="button" class="btn-ghost" onclick="actualizarBinanceYBtc()">↻ Binance + BTC</button>
+                <button id="btnToggleCorteBCV" type="button" class="btn-ghost active-futuro" onclick="alternarCorteBCV()">
+                    Cambiar a Actual (28 Dic)
+                </button>
+            </div>
+        </div>
+
+        <div class="market-layout">
+            <section class="grid-2">
+                <div class="rate-card">
+                    <div class="rate-card-head"><div class="currency-badge">$</div><span id="usdBadge" class="pill-muted">Sin dato</span></div>
+                    <div class="rate-title">BCV Dólar</div>
+                    <div class="rate-value"><span id="usdValue">--</span><span class="unit">Bs</span></div>
+                    <button class="btn-copy-wide" onclick="copiarValor('USD')">Copiar USD</button>
+                </div>
+                <div class="rate-card">
+                    <div class="rate-card-head"><div class="currency-badge">€</div><span id="eurBadge" class="pill-muted">Sin dato</span></div>
+                    <div class="rate-title">BCV Euro</div>
+                    <div class="rate-value"><span id="eurValue">--</span><span class="unit">Bs</span></div>
+                    <button class="btn-copy-wide" onclick="copiarValor('EUR')">Copiar EUR</button>
+                </div>
+            </section>
+
+            <section class="hero-card">
+                <div class="hero-top">
+                    <div class="btc-pill"><span>●</span><span id="btcPrice">BTC: --</span></div>
+                    <span class="side-pill">Venta (SELL)</span>
+                </div>
+                <div class="pair-label">USDT / Bolívares (VES)</div>
+                <div class="hero-main">
+                    <div class="hero-value"><span id="usdtValue">--</span><span class="unit">Bs</span></div>
+                    <button class="copy-icon-btn" title="Copiar USDT Venta" onclick="copiarValor('USDT')">❐</button>
+                </div>
+                <div id="p2pMeta" class="hero-meta">Promedio top 10 anuncios (SELL) • Binance P2P</div>
+            </section>
+        </div>
+
+        <section id="brechaPanel" class="panel-card">
+            <div class="panel-head"><span>BRECHA BINANCE VS BCV</span><span id="eurUsdRatio">EUR/USD: --</span></div>
+            <div class="grid-2">
+                <div class="brecha-tile">
+                    <div class="brecha-label">vs BCV Euro</div>
+                    <div id="brechaEurPct" class="brecha-pct">--</div>
+                    <div id="brechaEurDiff" class="brecha-diff">--</div>
+                </div>
+                <div class="brecha-tile">
+                    <div class="brecha-label">vs BCV Dólar</div>
+                    <div id="brechaUsdPct" class="brecha-pct positive">--</div>
+                    <div id="brechaUsdDiff" class="brecha-diff">--</div>
+                </div>
+            </div>
+        </section>
+
+        <section id="historyPanel" class="panel-card">
+            <div class="panel-head"><span>HISTORIAL DE CAMBIOS</span><button class="link-btn" onclick="limpiarHistorial()">Limpiar</button></div>
+            <div id="historyList" class="history-list">Sin cambios registrados aún.</div>
+        </section>
+    </div>
+
+    <!-- Anuncio centrado de 3 segundos (solo si NO está instalada) -->
+    <div id="adCenterModal" class="ad-center-modal" role="dialog" aria-modal="true" aria-labelledby="adCenterTitle" onclick="if(event.target===this)cerrarAnuncio()">
+        <div class="ad-center-card">
+            <span id="adTimerBadge" class="ad-center-badge">Anuncio • 3s</span>
+            <h2 id="adCenterTitle" class="ad-center-title">Patrocinado • Gestión KDMS</h2>
+            <p class="ad-center-desc">
+                Consulta tasas BCV, Euro y Binance P2P en tiempo real. Este aviso se cierra automáticamente.
+            </p>
+            <button type="button" class="btn-accent" onclick="descargarEInstalarApp()">↓ Instalar aplicación</button>
+            <button type="button" class="btn-ghost" onclick="cerrarAnuncio()">Cerrar ahora</button>
+        </div>
+    </div>
+
+    <div id="toast-aviso">Copiado</div>
+
+    <div id="calcModal" class="modal" onclick="if(event.target===this)cerrarCalculadora()">
+        <div class="calc-frame-wrap">
+            <iframe id="calcFrame" class="calc-iframe" src="calculadora.html" title="Calculadora Rápida"></iframe>
+        </div>
+    </div>
+
+    <div id="settingsModal" class="modal" onclick="if(event.target===this)cerrarConfiguracion()">
+        <div class="settings-card" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+            <div class="settings-head">
+                <h2 id="settingsTitle">⚙ Configuración</h2>
+                <button type="button" class="btn-ghost" onclick="cerrarConfiguracion()">✕</button>
+            </div>
+            <div class="settings-tabs" role="tablist">
+                <button type="button" class="tab-btn active" data-tab="ui" onclick="cambiarTabConfig('ui')">Interfaz</button>
+                <button type="button" class="tab-btn" data-tab="market" onclick="cambiarTabConfig('market')">Mercado</button>
+                <button type="button" class="tab-btn" data-tab="data" onclick="cambiarTabConfig('data')">Datos</button>
+            </div>
+            <div id="tab-ui" class="settings-pane active">
+                <div class="settings-group">
+                    <span class="settings-label">Apariencia</span>
+                    <label class="settings-row"><span>Tema de fondo</span>
+                        <select id="cfgTheme" class="settings-select" onchange="guardarConfiguracion()">
+                            <option value="emerald">Esmeralda</option>
+                            <option value="midnight">Midnight</option>
+                            <option value="graphite">Grafito</option>
+                        </select>
+                    </label>
+                    <label class="settings-row"><span>Color de acento</span>
+                        <div class="color-swatches">
+                            <button type="button" class="swatch-btn" data-color="#10b981" style="background:#10b981;" onclick="seleccionarColorAcento('#10b981')"></button>
+                            <button type="button" class="swatch-btn" data-color="#38bdf8" style="background:#38bdf8;" onclick="seleccionarColorAcento('#38bdf8')"></button>
+                            <button type="button" class="swatch-btn" data-color="#f59e0b" style="background:#f59e0b;" onclick="seleccionarColorAcento('#f59e0b')"></button>
+                            <button type="button" class="swatch-btn" data-color="#a855f7" style="background:#a855f7;" onclick="seleccionarColorAcento('#a855f7')"></button>
+                            <button type="button" class="swatch-btn" data-color="#f43f5e" style="background:#f43f5e;" onclick="seleccionarColorAcento('#f43f5e')"></button>
+                            <input id="cfgAccent" type="color" class="color-picker" value="#10b981" oninput="seleccionarColorAcento(this.value)">
+                        </div>
+                    </label>
+                    <label class="settings-row"><span>Color de tarjetas</span>
+                        <div class="color-swatches">
+                            <button type="button" class="btn-ghost" style="padding:4px 8px;font-size:11px;" onclick="sincronizarTarjetasConAcento()">Igualar</button>
+                            <input id="cfgCardTint" type="color" class="color-picker" value="#0a1815" oninput="seleccionarTinteTarjetas(this.value)">
+                        </div>
+                    </label>
+                    <label class="settings-row"><span>Densidad de tarjetas</span>
+                        <select id="cfgDensity" class="settings-select" onchange="guardarConfiguracion()">
+                            <option value="normal">Normal</option>
+                            <option value="compact">Compacta</option>
+                        </select>
+                    </label>
+                    <label class="settings-row"><span>Decimales en Bs</span>
+                        <select id="cfgDecimals" class="settings-select" onchange="guardarConfiguracion()">
+                            <option value="2">2 decimales</option>
+                            <option value="4">4 decimales</option>
+                        </select>
+                    </label>
+                </div>
+                <div class="settings-group">
+                    <span class="settings-label">Módulos y feedback</span>
+                    <label class="settings-row"><span>Fondo de estrellas</span><input id="cfgStars" type="checkbox" class="settings-toggle" onchange="guardarConfiguracion()"></label>
+                    <label class="settings-row"><span>Panel de Brecha Binance vs BCV</span><input id="cfgBrecha" type="checkbox" class="settings-toggle" onchange="guardarConfiguracion()"></label>
+                    <label class="settings-row"><span>Historial de cambios</span><input id="cfgHistory" type="checkbox" class="settings-toggle" onchange="guardarConfiguracion()"></label>
+                    <label class="settings-row"><span>Destello al actualizar</span><input id="cfgFlash" type="checkbox" class="settings-toggle" onchange="guardarConfiguracion()"></label>
+                    <label class="settings-row"><span>Vibración suave al copiar</span><input id="cfgVibrate" type="checkbox" class="settings-toggle" onchange="guardarConfiguracion()"></label>
+                </div>
+            </div>
+            <div id="tab-market" class="settings-pane">
+                <div class="settings-group">
+                    <span class="settings-label">Sincronización</span>
+                    <label class="settings-row"><span>Intervalo auto-refresh</span>
+                        <select id="cfgInterval" class="settings-select" onchange="guardarConfiguracion()">
+                            <option value="10000">10 segundos</option>
+                            <option value="15000">15 segundos</option>
+                            <option value="30000">30 segundos</option>
+                            <option value="60000">60 segundos</option>
+                        </select>
+                    </label>
+                    <label class="settings-row"><span>Anuncios P2P (SELL)</span>
+                        <select id="cfgP2pRows" class="settings-select" onchange="guardarConfiguracion()">
+                            <option value="5">Top 5</option>
+                            <option value="10">Top 10</option>
+                            <option value="15">Top 15</option>
+                        </select>
+                    </label>
+                    <label class="settings-row"><span>Corte BCV inicial</span>
+                        <select id="cfgDefaultCorte" class="settings-select" onchange="guardarConfiguracion()">
+                            <option value="futuro">Futuro (29 Dic)</option>
+                            <option value="actual">Actual (28 Dic)</option>
+                        </select>
+                    </label>
+                    <label class="settings-row"><span>Pausar al ocultar pestaña</span><input id="cfgPauseHidden" type="checkbox" class="settings-toggle" onchange="guardarConfiguracion()"></label>
+                </div>
+                <div class="settings-group">
+                    <span class="settings-label">Override manual BCV</span>
+                    <div class="settings-row"><span>BCV Dólar (USD)</span><input id="cfgOverrideUsd" type="number" step="0.0001" class="settings-input" placeholder="950.0484"></div>
+                    <div class="settings-row"><span>BCV Euro (EUR)</span><input id="cfgOverrideEur" type="number" step="0.0001" class="settings-input" placeholder="1013.5591"></div>
+                    <div class="settings-grid-actions">
+                        <button type="button" class="btn-ghost active-futuro" onclick="aplicarOverrideBCV()">Aplicar override</button>
+                        <button type="button" class="btn-ghost" onclick="limpiarOverrideBCV()">Restaurar corte</button>
+                    </div>
+                </div>
+            </div>
+            <div id="tab-data" class="settings-pane">
+                <div class="settings-group">
+                    <span class="settings-label">Respaldo y limpieza</span>
+                    <div class="settings-grid-actions">
+                        <button type="button" class="btn-ghost" onclick="exportarConfigJSON()">Exportar JSON</button>
+                        <button type="button" class="btn-ghost" onclick="importarConfigJSON()">Importar JSON</button>
+                    </div>
+                    <div class="settings-row"><span>Limpiar historial y caché BTC</span><button type="button" class="btn-ghost" onclick="reiniciarDatosLocales()">Limpiar</button></div>
+                </div>
+                <div class="settings-group">
+                    <span class="settings-label">Diagnóstico</span>
+                    <div id="diagBox" class="diag-box">--</div>
+                </div>
+            </div>
+            <div class="settings-footer">
+                <button type="button" class="btn-ghost" onclick="restaurarValoresFabrica()">Restaurar todo</button>
+                <button type="button" class="btn-accent" onclick="cerrarConfiguracion()">Listo</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        window.ESTRELLAS_RGB = [16, 185, 129];
+        (() => {
+            const canvas = document.getElementById('bg-stars');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            let width = 0, height = 0, stars = [], rafId = null;
+
+            function crearEstrellas() {
+                const count = Math.min(110, Math.max(40, Math.round((width * height) / 18000)));
+                stars = Array.from({ length: count }, () => ({
+                    x: Math.random() * width, y: Math.random() * height,
+                    vx: (Math.random() - 0.5) * 0.22, vy: (Math.random() - 0.5) * 0.18,
+                    r: 3 + Math.random() * 4, rot: Math.random() * Math.PI * 2,
+                    vRot: (Math.random() - 0.5) * 0.01, alpha: 0.25 + Math.random() * 0.5,
+                    phase: Math.random() * Math.PI * 2
+                }));
+            }
+
+            function drawStar(s) {
+                const [r, g, b] = window.ESTRELLAS_RGB || [16, 185, 129];
+                const a = (0.35 + 0.65 * ((Math.sin(s.phase) + 1) * 0.5)) * s.alpha;
+                ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(s.rot); ctx.beginPath();
+                for (let i = 0; i < 10; i++) {
+                    const rad = i % 2 === 0 ? s.r : s.r * 0.44;
+                    const ang = (i * Math.PI) / 5;
+                    if (i === 0) ctx.moveTo(Math.cos(ang) * rad, Math.sin(ang) * rad);
+                    else ctx.lineTo(Math.cos(ang) * rad, Math.sin(ang) * rad);
+                }
+                ctx.closePath();
+                ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${a.toFixed(3)})`;
+                ctx.fill(); ctx.restore();
+            }
+
+            function resize() {
+                const dpr = Math.min(window.devicePixelRatio || 1, 2);
+                width = window.innerWidth; height = window.innerHeight;
+                canvas.width = Math.floor(width * dpr); canvas.height = Math.floor(height * dpr);
+                ctx.setTransform(dpr, 0, 0, dpr, 0, 0); crearEstrellas();
+            }
+
+            function loop() {
+                ctx.clearRect(0, 0, width, height);
+                for (const s of stars) {
+                    s.x = (s.x + s.vx + width) % width; s.y = (s.y + s.vy + height) % height;
+                    s.rot += s.vRot; s.phase += 0.018; drawStar(s);
+                }
+                rafId = requestAnimationFrame(loop);
+            }
+
+            document.addEventListener('visibilitychange', () => {
+                if (document.hidden) { cancelAnimationFrame(rafId); rafId = null; }
+                else if (!rafId) rafId = requestAnimationFrame(loop);
+            });
+            resize(); window.addEventListener('resize', resize); rafId = requestAnimationFrame(loop);
+        })();
+    </script>
+
+    <script src="cargartasa.js"></script>
+    <script>
+        const CONFIG_KEY = 'monitorTasasConfig';
+        const OVERRIDE_KEY = 'overrideBCV';
+        const DEFAULT_CONFIG = {
+            theme: 'emerald', accent: '#10b981', cardTint: '#061612',
+            density: 'normal', decimals: 2, stars: true, brecha: true,
+            history: true, flash: true, vibrate: false, intervalMs: 10000,
+            p2pRows: 10, defaultCorte: 'futuro', pauseHidden: true
+        };
+
+        const estadoTasas = {
+            usdtSell: null, usd: null, eur: null, btc: null,
+            fuenteP2P: 'Binance P2P', ok: false, modoBCV: 'futuro',
+            etiquetaBCV: 'Futuro (29 Dic)', fechaCortaBCV: 'BCV 29/12',
+            statusText: 'En vivo', timestamp: 'Act: --:--'
+        };
+
+        let configActual = leerConfig();
+        let modoTasaBCV = localStorage.getItem('modoTasaBCV') || configActual.defaultCorte;
+        let timeoutToast, ultimaFirmaHistorial = '', mercadoTimer = null, syncDebounceTimer = null, pollingEnCurso = false, swRegistroPromesa = null;
+
+        function esAppInstalada() {
+            return window.matchMedia?.('(display-mode: standalone)').matches || Boolean(window.navigator.standalone);
+        }
+
+        /* 1) Anuncio centrado de 3s (se cierra solo al terminar; nunca aparece si ya está instalada) */
+        let adTimer = null;
+        let adSecondsLeft = 3;
+
+        function abrirAnuncio3s() {
+            if (esAppInstalada()) {
+                cerrarAnuncio();
+                return;
+            }
+            clearInterval(adTimer);
+            adSecondsLeft = 3;
+            const modal = document.getElementById('adCenterModal');
+            const badge = document.getElementById('adTimerBadge');
+            if (!modal) return;
+            if (badge) badge.textContent = `Anuncio • ${adSecondsLeft}s`;
+            modal.classList.add('open');
+
+            adTimer = setInterval(() => {
+                adSecondsLeft -= 1;
+                if (badge) badge.textContent = `Anuncio • ${Math.max(0, adSecondsLeft)}s`;
+                if (adSecondsLeft <= 0) {
+                    clearInterval(adTimer);
+                    adTimer = null;
+                    modal.classList.remove('open');
+                }
+            }, 1000);
+        }
+
+        function cerrarAnuncio() {
+            clearInterval(adTimer);
+            adTimer = null;
+            document.getElementById('adCenterModal')?.classList.remove('open');
+        }
+
+        /* 2) Instalación PWA directa */
+        async function descargarEInstalarApp() {
+            const promptEvt = window.__deferredInstallPrompt;
+            if (promptEvt) {
+                try {
+                    await promptEvt.prompt();
+                    const { outcome } = await promptEvt.userChoice;
+                    if (outcome === 'accepted') {
+                        window.__deferredInstallPrompt = null;
+                        cerrarAnuncio();
+                        mostrarToast('Instalación iniciada');
+                    }
+                } catch (_) {
+                    mostrarToast('No se pudo abrir el instalador');
+                }
+                notificarEstadoInstalacion();
+                return;
+            }
+            if (esAppInstalada()) {
+                cerrarAnuncio();
+                mostrarToast('La app ya está instalada');
+                return;
+            }
+            mostrarToast('Abre el menú de Chrome (⋮) → Instalar aplicación');
+        }
+
+        function notificarEstadoInstalacion() {
+            const instalada = esAppInstalada();
+            if (instalada) cerrarAnuncio();
+            document.getElementById('navFrame')?.contentWindow?.postMessage({
+                type: 'PWA_INSTALL_READY', ready: Boolean(window.__deferredInstallPrompt), installed: instalada
+            }, '*');
+        }
+
+        async function registrarServiceWorkerPwa() {
+            if (!('serviceWorker' in navigator)) return null;
+            if (swRegistroPromesa) return swRegistroPromesa;
+            swRegistroPromesa = (async () => {
+                for (const ruta of ['./sw.js', './service-worker.js']) {
+                    try { return await navigator.serviceWorker.register(ruta, { scope: './' }); } catch (_) {}
+                }
+                return null;
+            })();
+            return swRegistroPromesa;
+        }
+
+        window.addEventListener('pwa-install-ready', notificarEstadoInstalacion);
+        window.addEventListener('appinstalled', () => {
+            window.__deferredInstallPrompt = null;
+            cerrarAnuncio();
+            notificarEstadoInstalacion();
+            mostrarToast('Monitor de Tasas instalado');
+        });
+
+        window.__triggerPwaInstall = async function () {
+            await descargarEInstalarApp();
+        };
+
+        function mostrarToast(msg) {
+            const el = document.getElementById('toast-aviso');
+            el.textContent = msg; el.style.display = 'block';
+            clearTimeout(timeoutToast);
+            timeoutToast = setTimeout(() => { el.style.display = 'none'; }, 1500);
+        }
+
+        function hexARgb(hex) {
+            const limpio = String(hex || '#10b981').replace('#', '');
+            if (limpio.length !== 6) return [16, 185, 129];
+            const num = parseInt(limpio, 16);
+            return [(num >> 16) & 255, (num >> 8) & 255, num & 255];
+        }
+
+        function aplicarColores(accentHex, tintHex) {
+            const accent = /^#[0-9a-fA-F]{6}$/.test(accentHex) ? accentHex : '#10b981';
+            const [ar, ag, ab] = hexARgb(accent);
+            const tint = /^#[0-9a-fA-F]{6}$/.test(tintHex) ? tintHex : '#061612';
+            const [tr, tg, tb] = hexARgb(tint);
+            const root = document.documentElement.style;
+            root.setProperty('--accent', accent);
+            root.setProperty('--accent-soft', `rgba(${ar}, ${ag}, ${ab}, 0.16)`);
+            root.setProperty('--accent-border', `rgba(${ar}, ${ag}, ${ab}, 0.36)`);
+            root.setProperty('--bg-card', `rgba(${tr}, ${tg}, ${tb}, 0.88)`);
+            root.setProperty('--bg-hero-end', `rgba(${Math.round(tr * 0.3)}, ${Math.round(tg * 0.3)}, ${Math.round(tb * 0.3)}, 0.94)`);
+            root.setProperty('--bg-tile', `rgba(${Math.round(tr * 0.7)}, ${Math.round(tg * 0.7)}, ${Math.round(tb * 0.7)}, 0.86)`);
+            root.setProperty('--surface-item', `rgba(${Math.round(tr * 0.6)}, ${Math.round(tg * 0.6)}, ${Math.round(tb * 0.6)}, 0.90)`);
+            root.setProperty('--surface-modal', `rgb(${Math.round(tr * 0.85)}, ${Math.round(tg * 0.85)}, ${Math.round(tb * 0.85)})`);
+            root.setProperty('--bg-canvas-bottom', `rgb(${Math.round(tr * 0.45)}, ${Math.round(tg * 0.45)}, ${Math.round(tb * 0.45)})`);
+            window.ESTRELLAS_RGB = [ar, ag, ab];
+            document.querySelector('meta[name="theme-color"]')?.setAttribute('content', accent);
+            if (document.getElementById('cfgAccent')) document.getElementById('cfgAccent').value = accent;
+            if (document.getElementById('cfgCardTint')) document.getElementById('cfgCardTint').value = tint;
+            document.querySelectorAll('.swatch-btn').forEach(btn => btn.classList.toggle('active', btn.dataset.color.toLowerCase() === accent.toLowerCase()));
+            sincronizarFrames();
+        }
+
+        function seleccionarColorAcento(hex) { configActual.accent = hex; aplicarColores(hex, configActual.cardTint); guardarConfiguracion(); }
+        function seleccionarTinteTarjetas(hex) { configActual.cardTint = hex; aplicarColores(configActual.accent, hex); guardarConfiguracion(); }
+        function sincronizarTarjetasConAcento() {
+            const [r, g, b] = hexARgb(configActual.accent || '#10b981');
+            seleccionarTinteTarjetas(`#${[r, g, b].map(v => Math.max(10, Math.round(v * 0.16)).toString(16).padStart(2, '0')).join('')}`);
+        }
+        function leerConfig() { try { return { ...DEFAULT_CONFIG, ...(JSON.parse(localStorage.getItem(CONFIG_KEY) || '{}')) }; } catch (_) { return { ...DEFAULT_CONFIG }; } }
+        function leerOverrideBCV() {
+            try {
+                const raw = JSON.parse(localStorage.getItem(OVERRIDE_KEY) || 'null');
+                const usd = Number(raw?.usd), eur = Number(raw?.eur);
+                if (Number.isFinite(usd) && usd > 0 && Number.isFinite(eur) && eur > 0) return { usd, eur };
+            } catch (_) {}
+            return null;
+        }
+
+        function aplicarConfig(cfg) {
+            configActual = { ...DEFAULT_CONFIG, ...cfg };
+            document.body.dataset.theme = configActual.theme;
+            document.body.dataset.density = configActual.density;
+            document.body.classList.toggle('hide-stars', !configActual.stars);
+            document.body.classList.toggle('hide-brecha', !configActual.brecha);
+            document.body.classList.toggle('hide-history', !configActual.history);
+            document.body.classList.toggle('no-flash', !configActual.flash);
+            aplicarColores(configActual.accent, configActual.cardTint);
+            const mapSet = [
+                ['cfgTheme', 'value', configActual.theme], ['cfgDensity', 'value', configActual.density],
+                ['cfgDecimals', 'value', String(configActual.decimals)], ['cfgInterval', 'value', String(configActual.intervalMs)],
+                ['cfgP2pRows', 'value', String(configActual.p2pRows)], ['cfgDefaultCorte', 'value', configActual.defaultCorte],
+                ['cfgStars', 'checked', Boolean(configActual.stars)], ['cfgBrecha', 'checked', Boolean(configActual.brecha)],
+                ['cfgHistory', 'checked', Boolean(configActual.history)], ['cfgFlash', 'checked', Boolean(configActual.flash)],
+                ['cfgVibrate', 'checked', Boolean(configActual.vibrate)], ['cfgPauseHidden', 'checked', Boolean(configActual.pauseHidden)]
+            ];
+            for (const [id, prop, val] of mapSet) { const el = document.getElementById(id); if (el) el[prop] = val; }
+            const ov = leerOverrideBCV();
+            if (document.getElementById('cfgOverrideUsd')) document.getElementById('cfgOverrideUsd').value = ov ? ov.usd : '';
+            if (document.getElementById('cfgOverrideEur')) document.getElementById('cfgOverrideEur').value = ov ? ov.eur : '';
+            renderDashboard(); actualizarDiagnostico(); iniciarPollingMercado();
+        }
+
+        function guardarConfiguracion() {
+            const cfg = {
+                theme: document.getElementById('cfgTheme').value,
+                accent: document.getElementById('cfgAccent')?.value || configActual.accent || '#10b981',
+                cardTint: document.getElementById('cfgCardTint')?.value || configActual.cardTint || '#061612',
+                density: document.getElementById('cfgDensity').value, decimals: Number(document.getElementById('cfgDecimals').value) || 2,
+                intervalMs: Number(document.getElementById('cfgInterval').value) || 10000, p2pRows: Number(document.getElementById('cfgP2pRows').value) || 10,
+                defaultCorte: document.getElementById('cfgDefaultCorte').value, stars: document.getElementById('cfgStars').checked,
+                brecha: document.getElementById('cfgBrecha').checked, history: document.getElementById('cfgHistory').checked,
+                flash: document.getElementById('cfgFlash').checked, vibrate: document.getElementById('cfgVibrate').checked,
+                pauseHidden: document.getElementById('cfgPauseHidden').checked
+            };
+            localStorage.setItem(CONFIG_KEY, JSON.stringify(cfg)); aplicarConfig(cfg); mostrarToast('Configuración guardada');
+        }
+
+        function cambiarTabConfig(tab) {
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+            document.querySelectorAll('.settings-pane').forEach(p => p.classList.toggle('active', p.id === `tab-${tab}`));
+            if (tab === 'data') actualizarDiagnostico();
+        }
+
+        function actualizarDiagnostico() {
+            const box = document.getElementById('diagBox'); if (!box) return;
+            const btcCache = localStorage.getItem('ultimoBtcUsd') || '--', ov = leerOverrideBCV();
+            const histCount = JSON.parse(localStorage.getItem('historialTasas') || '[]').length;
+            box.innerHTML = [
+                `Estado: <b>${estadoTasas.statusText}</b> • ${estadoTasas.timestamp}`,
+                `Fuente P2P: <b>${estadoTasas.fuenteP2P}</b> (top ${configActual.p2pRows})`,
+                `Intervalo: <b>${configActual.intervalMs / 1000}s</b> • Corte: <b>${modoTasaBCV}</b>`,
+                `Override: <b>${ov ? `${ov.usd} / ${ov.eur}` : 'Inactivo'}</b> • Caché BTC: <b>${btcCache}</b> • Hist: <b>${histCount}/8</b>`
+            ].join('<br>');
+        }
+
+        function aplicarOverrideBCV() {
+            const usd = Number(document.getElementById('cfgOverrideUsd').value), eur = Number(document.getElementById('cfgOverrideEur').value);
+            if (!Number.isFinite(usd) || usd <= 0 || !Number.isFinite(eur) || eur <= 0) return mostrarToast('Ingresa USD y EUR válidos');
+            localStorage.setItem(OVERRIDE_KEY, JSON.stringify({ usd, eur }));
+            window.actualizarMonitorTasas({ usd, eur, fechaCortaBCV: 'BCV MANUAL', etiquetaBCV: 'Manual (Override)', hora: new Date().toLocaleTimeString('es-VE', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) });
+            actualizarDiagnostico(); mostrarToast('Override BCV aplicado');
+        }
+
+        function limpiarOverrideBCV() {
+            localStorage.removeItem(OVERRIDE_KEY);
+            document.getElementById('cfgOverrideUsd').value = ''; document.getElementById('cfgOverrideEur').value = '';
+            if (typeof cargarTasas === 'function') cargarTasas(modoTasaBCV);
+            actualizarDiagnostico(); mostrarToast('Override eliminado');
+        }
+
+        function exportarConfigJSON() { navigator.clipboard?.writeText(JSON.stringify({ config: configActual, overrideBCV: leerOverrideBCV() }, null, 2)).then(() => mostrarToast('Config JSON copiada')); }
+        function importarConfigJSON() {
+            const raw = prompt('Pega aquí el JSON de configuración:'); if (!raw) return;
+            try {
+                const parsed = JSON.parse(raw), cfg = parsed?.config || parsed;
+                localStorage.setItem(CONFIG_KEY, JSON.stringify({ ...DEFAULT_CONFIG, ...cfg }));
+                if (parsed?.overrideBCV) localStorage.setItem(OVERRIDE_KEY, JSON.stringify(parsed.overrideBCV));
+                aplicarConfig(leerConfig()); mostrarToast('Configuración importada');
+            } catch (_) { mostrarToast('JSON inválido'); }
+        }
+
+        function restaurarValoresFabrica() {
+            localStorage.removeItem(CONFIG_KEY); localStorage.removeItem(OVERRIDE_KEY);
+            modoTasaBCV = DEFAULT_CONFIG.defaultCorte; localStorage.setItem('modoTasaBCV', modoTasaBCV);
+            aplicarConfig(DEFAULT_CONFIG); if (typeof cargarTasas === 'function') cargarTasas(modoTasaBCV); mostrarToast('Valores restaurados');
+        }
+
+        function abrirConfiguracion() { aplicarConfig(leerConfig()); document.getElementById('settingsModal').style.display = 'flex'; }
+        function cerrarConfiguracion() { document.getElementById('settingsModal').style.display = 'none'; }
+        function reiniciarDatosLocales() { localStorage.removeItem('historialTasas'); localStorage.removeItem('ultimoBtcUsd'); ultimaFirmaHistorial = ''; pintarHistorial(); actualizarDiagnostico(); mostrarToast('Datos locales limpiados'); }
+
+        function fmtBs(val) {
+            if (typeof val !== 'number' || Number.isNaN(val)) return '--';
+            const d = configActual.decimals === 4 ? 4 : 2;
+            return val.toLocaleString('es-VE', { minimumFractionDigits: d, maximumFractionDigits: d });
+        }
+
+        function actualizarBotonCorteBCV() {
+            const btn = document.getElementById('btnToggleCorteBCV'), lbl = document.getElementById('bcvCorteLabel'), esFuturo = modoTasaBCV === 'futuro';
+            if (btn) { btn.textContent = esFuturo ? 'Cambiar a Actual (28 Dic)' : 'Cambiar a Futuro (29 Dic)'; btn.classList.toggle('active-futuro', esFuturo); }
+            if (lbl) lbl.textContent = `Corte BCV: ${estadoTasas.etiquetaBCV} • Auto ${configActual.intervalMs / 1000}s`;
+        }
+
+        function alternarCorteBCV() {
+            modoTasaBCV = modoTasaBCV === 'futuro' ? 'actual' : 'futuro';
+            localStorage.setItem('modoTasaBCV', modoTasaBCV);
+            const ov = leerOverrideBCV(), cortes = window.CORTES_BCV;
+            if (ov) {
+                window.actualizarMonitorTasas({ usd: ov.usd, eur: ov.eur, modoBCV: modoTasaBCV, etiquetaBCV: 'Manual (Override)', fechaCortaBCV: 'BCV MANUAL', hora: new Date().toLocaleTimeString('es-VE', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) });
+                mostrarToast('Usando override BCV');
+            } else if (cortes && cortes[modoTasaBCV]) {
+                const c = cortes[modoTasaBCV];
+                window.actualizarMonitorTasas({ usd: c.usd, eur: c.eur, modoBCV: modoTasaBCV, etiquetaBCV: c.etiqueta, fechaCortaBCV: c.fechaCorta, hora: new Date().toLocaleTimeString('es-VE', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) });
+                mostrarToast(`Mostrando ${c.etiqueta}`);
+            } else if (typeof cargarTasas === 'function') { cargarTasas(modoTasaBCV); }
+        }
+
+        async function fetchJsonFresh(url, init) {
+            const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), 7000);
+            try { const res = await fetch(url, { cache: 'no-store', signal: ctrl.signal, ...(init || {}) }); if (!res.ok) throw new Error(`HTTP ${res.status}`); return await res.json(); }
+            finally { clearTimeout(timer); }
+        }
+
+        async function obtenerBtcUsd() {
+            const fuentes = [
+                async () => Number((await fetchJsonFresh(`https://api.binance.com/api/v3/ticker/price?symbol=BTCUSDT&_=${Date.now()}`))?.price),
+                async () => Number((await fetchJsonFresh(`https://api.coinbase.com/v2/prices/BTC-USD/spot?_=${Date.now()}`))?.data?.amount),
+                async () => Number((await fetchJsonFresh(`https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=usd&_=${Date.now()}`))?.bitcoin?.usd)
+            ];
+            for (const fn of fuentes) {
+                try { const p = await fn(); if (Number.isFinite(p) && p > 0) { localStorage.setItem('ultimoBtcUsd', String(p)); return p; } } catch (_) {}
+            }
+            const cacheado = Number(localStorage.getItem('ultimoBtcUsd'));
+            return Number.isFinite(cacheado) && cacheado > 0 ? cacheado : null;
+        }
+
+        async function obtenerBinanceP2PSell() {
+            const rows = configActual.p2pRows || 10;
+            try {
+                const data = await fetchJsonFresh('https://p2p.binance.com/bapi/c2c/v2/friendly/c2c/adv/search', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ asset: 'USDT', fiat: 'VES', tradeType: 'SELL', page: 1, rows, payTypes: [] })
+                });
+                const precios = (Array.isArray(data?.data) ? data.data : []).map(item => Number(item?.adv?.price)).filter(n => Number.isFinite(n) && n > 0).slice(0, rows);
+                if (precios.length) return { usdtSell: precios.reduce((a, b) => a + b, 0) / precios.length, fuenteP2P: `Binance P2P (top ${precios.length})`, ok: true };
+            } catch (_) {}
+            try {
+                const promedio = Number((await fetchJsonFresh(`https://ve.dolarapi.com/v1/dolares/paralelo?_=${Date.now()}`))?.promedio);
+                if (Number.isFinite(promedio) && promedio > 0) return { usdtSell: promedio, fuenteP2P: 'Respaldo DolarApi', ok: true };
+            } catch (_) {}
+            return null;
+        }
+
+        async function actualizarBinanceYBtc() {
+            if (pollingEnCurso) return;
+            pollingEnCurso = true;
+            try {
+                if (typeof cargarTasas === 'function') cargarTasas(modoTasaBCV);
+                const [btc, p2p] = await Promise.all([obtenerBtcUsd(), obtenerBinanceP2PSell()]);
+                const payload = { hora: new Date().toLocaleTimeString('es-VE', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) };
+                if (typeof btc === 'number') payload.btc = btc;
+                if (p2p) { payload.usdtSell = p2p.usdtSell; payload.fuenteP2P = p2p.fuenteP2P; payload.ok = p2p.ok; }
+                window.actualizarMonitorTasas(payload);
+            } finally { pollingEnCurso = false; }
+        }
+
+        function programarSyncInmediata(delayMs = 250) { clearTimeout(syncDebounceTimer); syncDebounceTimer = setTimeout(() => { actualizarBinanceYBtc(); }, delayMs); }
+        function iniciarPollingMercado() { detenerPollingMercado(); mercadoTimer = setInterval(() => { if (document.hidden && configActual.pauseHidden) return; actualizarBinanceYBtc(); }, configActual.intervalMs || 10000); }
+        function detenerPollingMercado() { if (mercadoTimer) { clearInterval(mercadoTimer); mercadoTimer = null; } }
+
+        function sincronizarFrames() {
+            document.getElementById('navFrame')?.contentWindow?.postMessage({
+                type: 'NAV_SYNC', ok: estadoTasas.ok, statusText: estadoTasas.statusText, timestamp: estadoTasas.timestamp,
+                pill: 'LIVE', accent: configActual.accent, cardTint: configActual.cardTint,
+                installReady: Boolean(window.__deferredInstallPrompt), installed: esAppInstalada()
+            }, '*');
+            document.getElementById('calcFrame')?.contentWindow?.postMessage({
+                type: 'TASAS_SYNC', tasas: { usd: estadoTasas.usd, eur: estadoTasas.eur, usdtBuy: estadoTasas.usdtSell, usdtSell: estadoTasas.usdtSell }
+            }, '*');
+        }
+
+        function actualizarBrecha(sufijo, usdt, ref) {
+            const pctEl = document.getElementById(`brecha${sufijo}Pct`), diffEl = document.getElementById(`brecha${sufijo}Diff`);
+            if (!usdt || !ref) { pctEl.textContent = '--'; diffEl.textContent = '--'; return; }
+            const diff = usdt - ref, pct = (diff / ref) * 100;
+            pctEl.textContent = `${pct >= 0 ? '+' : ''}${pct.toFixed(2)}%`; pctEl.classList.toggle('positive', pct >= 0);
+            diffEl.textContent = `${diff >= 0 ? '+' : ''}${fmtBs(diff)} Bs`;
+        }
+
+        function animarCambio(el) { if (!el || !configActual.flash) return; el.classList.remove('flash-cambio'); void el.offsetWidth; el.classList.add('flash-cambio'); }
+
+        function renderDashboard() {
+            document.getElementById('usdtValue').textContent = fmtBs(estadoTasas.usdtSell);
+            document.getElementById('eurValue').textContent = fmtBs(estadoTasas.eur);
+            document.getElementById('usdValue').textContent = fmtBs(estadoTasas.usd);
+            const tag = estadoTasas.fechaCortaBCV || (estadoTasas.modoBCV === 'futuro' ? 'BCV 29/12' : 'BCV 28/12');
+            const eurBadge = document.getElementById('eurBadge'), usdBadge = document.getElementById('usdBadge');
+            eurBadge.textContent = estadoTasas.eur ? tag : 'Sin dato'; usdBadge.textContent = estadoTasas.usd ? tag : 'Sin dato';
+            eurBadge.classList.toggle('ok', Boolean(estadoTasas.eur)); usdBadge.classList.toggle('ok', Boolean(estadoTasas.usd));
+            if (typeof estadoTasas.btc === 'number') document.getElementById('btcPrice').textContent = `BTC: $${estadoTasas.btc.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+            if (estadoTasas.eur && estadoTasas.usd) document.getElementById('eurUsdRatio').textContent = `EUR/USD: ${(estadoTasas.eur / estadoTasas.usd).toFixed(4)}`;
+            document.getElementById('p2pMeta').textContent = `Promedio top ${configActual.p2pRows} anuncios (SELL) • ${estadoTasas.fuenteP2P}`;
+            actualizarBrecha('Eur', estadoTasas.usdtSell, estadoTasas.eur); actualizarBrecha('Usd', estadoTasas.usdtSell, estadoTasas.usd);
+            actualizarBotonCorteBCV(); sincronizarFrames();
+        }
+
+        function copiarValor(tipo) {
+            const mapa = { USDT: estadoTasas.usdtSell, EUR: estadoTasas.eur, USD: estadoTasas.usd }, val = mapa[tipo];
+            if (!val) return mostrarToast(`Sin dato de ${tipo}`);
+            navigator.clipboard?.writeText(`${fmtBs(val)} Bs`).then(() => { if (configActual.vibrate && navigator.vibrate) navigator.vibrate(20); mostrarToast(`Copiado ${tipo}`); });
+        }
+
+        function registrarHistorial(texto) {
+            const historial = JSON.parse(localStorage.getItem('historialTasas') || '[]');
+            historial.unshift(`${new Date().toLocaleTimeString('es-VE', { hour: '2-digit', minute: '2-digit', second: '2-digit' })} — ${texto}`);
+            localStorage.setItem('historialTasas', JSON.stringify(historial.slice(0, 8))); pintarHistorial();
+        }
+
+        function pintarHistorial() {
+            const historial = JSON.parse(localStorage.getItem('historialTasas') || '[]');
+            document.getElementById('historyList').innerHTML = historial.length ? historial.map(item => `<div>${item}</div>`).join('') : 'Sin cambios registrados aún.';
+        }
+
+        function limpiarHistorial() { localStorage.removeItem('historialTasas'); ultimaFirmaHistorial = ''; pintarHistorial(); }
+        function abrirCalculadora() { document.getElementById('calcModal').style.display = 'flex'; sincronizarFrames(); }
+        function cerrarCalculadora() { document.getElementById('calcModal').style.display = 'none'; }
+
+        window.addEventListener('message', (ev) => {
+            const data = ev.data || {};
+            if (data.type === 'NAV_READY') sincronizarFrames();
+            if (data.type === 'NAV_REFRESH') programarSyncInmediata(0);
+            if (data.type === 'NAV_CALC') abrirCalculadora();
+            if (data.type === 'NAV_INSTALL') window.__triggerPwaInstall?.();
+            if (['NAV_SETTINGS', 'NAV_CONFIG', 'NAV_CONFIG_OPEN', 'OPEN_SETTINGS'].includes(data.type)) abrirConfiguracion();
+            if (data.type === 'NAV_HEIGHT' && typeof data.height === 'number') document.getElementById('navFrame').style.height = `${data.height}px`;
+            if (data.type === 'CALC_CLOSE' || data.type === 'CALC_CERRAR') cerrarCalculadora();
+        });
+
+        window.actualizarMonitorTasas = function(data = {}) {
+            const ov = leerOverrideBCV();
+            let cambio = false, cambioBtc = false;
+            const usd = ov ? ov.usd : data.usd, eur = ov ? ov.eur : data.eur;
+            if (typeof usd === 'number' && usd !== estadoTasas.usd) { estadoTasas.usd = usd; cambio = true; }
+            if (typeof eur === 'number' && eur !== estadoTasas.eur) { estadoTasas.eur = eur; cambio = true; }
+            if (typeof data.usdtSell === 'number' && data.usdtSell !== estadoTasas.usdtSell) { estadoTasas.usdtSell = data.usdtSell; cambio = true; }
+            if (typeof data.btc === 'number' && data.btc !== estadoTasas.btc) { estadoTasas.btc = data.btc; cambioBtc = true; }
+            if (data.fuenteP2P) estadoTasas.fuenteP2P = data.fuenteP2P;
+            if (typeof data.ok === 'boolean') estadoTasas.ok = data.ok;
+            if (data.modoBCV) estadoTasas.modoBCV = data.modoBCV;
+            if (ov) { estadoTasas.etiquetaBCV = 'Manual (Override)'; estadoTasas.fechaCortaBCV = 'BCV MANUAL'; }
+            else { if (data.etiquetaBCV) estadoTasas.etiquetaBCV = data.etiquetaBCV; if (data.fechaCortaBCV) estadoTasas.fechaCortaBCV = data.fechaCortaBCV; }
+            if (data.hora) estadoTasas.timestamp = `Act: ${data.hora}`;
+            estadoTasas.statusText = estadoTasas.ok ? 'En vivo' : 'Respaldo';
+            renderDashboard(); actualizarDiagnostico();
+            if (cambio) animarCambio(document.getElementById('usdtValue'));
+            if (cambioBtc) animarCambio(document.getElementById('btcPrice'));
+            const firma = `${estadoTasas.modoBCV}|${typeof estadoTasas.usdtSell === 'number' ? estadoTasas.usdtSell.toFixed(2) : '--'}|${estadoTasas.usd}|${estadoTasas.eur}`;
+            if (firma !== ultimaFirmaHistorial && (estadoTasas.usdtSell || estadoTasas.usd)) {
+                ultimaFirmaHistorial = firma;
+                registrarHistorial(`${estadoTasas.etiquetaBCV}: SELL ${fmtBs(estadoTasas.usdtSell)} • USD ${fmtBs(estadoTasas.usd)} • EUR ${fmtBs(estadoTasas.eur)}`);
+            }
+        };
+
+        document.addEventListener('visibilitychange', () => { if (document.hidden && configActual.pauseHidden) detenerPollingMercado(); else { programarSyncInmediata(0); iniciarPollingMercado(); } });
+        window.addEventListener('pageshow', () => { programarSyncInmediata(0); iniciarPollingMercado(); });
+        aplicarConfig(configActual); pintarHistorial(); actualizarBotonCorteBCV(); registrarServiceWorkerPwa();
+        window.addEventListener('DOMContentLoaded', () => {
+            if (!esAppInstalada()) abrirAnuncio3s();
+            notificarEstadoInstalacion();
+            programarSyncInmediata(0);
+            iniciarPollingMercado();
+        });
+    </script>
+</body>
+</html>

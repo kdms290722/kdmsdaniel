@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Barra Superior</title>
+    <style>
+        :root {
+            --accent: #10b981;
+            --accent-soft: rgba(16, 185, 129, 0.16);
+            --accent-border: rgba(16, 185, 129, 0.36);
+            --surface: rgba(6, 17, 15, 0.86);
+            --surface-pill: rgba(9, 24, 21, 0.9);
+            --border-subtle: rgba(148, 163, 184, 0.18);
+            --text-main: #f1f5f9;
+            --text-muted: #94a3b8;
+        }
+
+        *, *::before, *::after { box-sizing: border-box; }
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            background: transparent;
+            color: var(--text-main);
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            overflow: hidden;
+        }
+
+        .nav-wrap {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .nav-top-card,
+        .nav-sub-card {
+            background: var(--surface);
+            border: 1px solid var(--accent-border);
+            border-radius: 16px;
+            padding: 10px 14px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .brand-group {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            min-width: 0;
+        }
+
+        .brand-logo {
+            width: 36px;
+            height: 36px;
+            border-radius: 10px;
+            background: var(--accent-soft);
+            border: 1px solid var(--accent-border);
+            color: var(--accent);
+            font-weight: 800;
+            font-size: 14px;
+            display: grid;
+            place-items: center;
+            flex-shrink: 0;
+        }
+
+        .brand-title {
+            font-size: 15px;
+            font-weight: 800;
+            line-height: 1.15;
+        }
+
+        .brand-sub {
+            font-size: 11px;
+            color: var(--text-muted);
+            margin-top: 2px;
+        }
+
+        .sync-ring {
+            width: 28px;
+            height: 28px;
+            border-radius: 999px;
+            border: 2px solid rgba(16, 185, 129, 0.24);
+            border-top-color: var(--accent);
+            display: grid;
+            place-items: center;
+            margin-left: 4px;
+            flex-shrink: 0;
+        }
+
+        .sync-ring::after {
+            content: "";
+            width: 12px;
+            height: 12px;
+            border-radius: 999px;
+            border: 2px solid var(--accent-border);
+        }
+
+        .sync-ring.spinning {
+            animation: spinRing 0.9s linear infinite;
+        }
+
+        @keyframes spinRing {
+            to { transform: rotate(360deg); }
+        }
+
+        .top-controls {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .pill-btn,
+        .icon-btn,
+        .install-pill {
+            height: 34px;
+            border-radius: 999px;
+            border: 1px solid var(--border-subtle);
+            background: var(--surface-pill);
+            color: var(--text-main);
+            font-size: 12px;
+            font-weight: 700;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            cursor: pointer;
+            padding: 0 12px;
+            white-space: nowrap;
+        }
+
+        .icon-btn {
+            width: 34px;
+            padding: 0;
+            font-size: 14px;
+        }
+
+        .install-pill {
+            color: #d1fae5;
+            background: rgba(16, 185, 129, 0.22);
+            border-color: rgba(16, 185, 129, 0.55);
+        }
+
+        .install-pill.is-installed {
+            background: rgba(16, 185, 129, 0.12);
+            color: var(--accent);
+        }
+
+        .clock-pill {
+            color: var(--accent);
+            border-color: var(--accent-border);
+            background: rgba(6, 26, 21, 0.92);
+            font-variant-numeric: tabular-nums;
+            cursor: default;
+        }
+
+        .dot-live {
+            width: 7px;
+            height: 7px;
+            border-radius: 999px;
+            background: var(--accent);
+        }
+
+        .sub-left {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+            font-size: 12px;
+            color: var(--text-muted);
+            font-variant-numeric: tabular-nums;
+        }
+
+        .live-status {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            color: var(--text-main);
+            font-weight: 700;
+        }
+
+        .calc-chip,
+        .views-btn {
+            height: 30px;
+            padding: 0 12px;
+            border-radius: 999px;
+            border: 1px solid var(--accent-border);
+            background: rgba(16, 185, 129, 0.14);
+            color: var(--text-main);
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .views-btn {
+            background: var(--surface-pill);
+            border-color: var(--border-subtle);
+        }
+
+        .badge-live {
+            font-size: 10px;
+            font-weight: 800;
+            color: var(--accent);
+            background: var(--accent-soft);
+            border: 1px solid var(--accent-border);
+            border-radius: 999px;
+            padding: 2px 8px;
+        }
+
+        .netlify-pill {
+            height: 30px;
+            padding: 0 12px;
+            border-radius: 999px;
+            border: 1px solid var(--border-subtle);
+            background: rgba(12, 24, 24, 0.92);
+            color: var(--text-main);
+            font-size: 12px;
+            font-weight: 700;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+    </style>
+</head>
+<body>
+    <div id="navRoot" class="nav-wrap">
+        <div class="nav-top-card">
+            <div class="brand-group">
+                <div class="brand-logo">Bs</div>
+                <div>
+                    <div class="brand-title">Monitor de Tasas</div>
+                    <div class="brand-sub">BCV Euro • Binance P2P</div>
+                </div>
+                <div id="syncRing" class="sync-ring" aria-hidden="true"></div>
+            </div>
+
+            <div class="top-controls">
+                <button id="btnNavInstall" type="button" class="install-pill" onclick="dispararInstalacionDirecta()">↓ Instalar</button>
+                <div id="navClock" class="pill-btn clock-pill">
+                    <span id="navDot" class="dot-live"></span>
+                    <span id="navClockText">--/--/---- • --:--:--</span>
+                </div>
+                <button id="btnNavRefresh" type="button" class="icon-btn" title="Sincronizar" onclick="enviarAccion('NAV_REFRESH')">↻</button>
+                <button id="btnNavSettings" type="button" class="icon-btn" title="Configuración" onclick="enviarAccion('NAV_SETTINGS')">⚙</button>
+            </div>
+        </div>
+
+        <div class="nav-sub-card">
+            <div class="sub-left">
+                <span class="live-status">
+                    <span id="subDot" class="dot-live"></span>
+                    <span id="navStatusText">En vivo</span>
+                </span>
+                <button type="button" class="calc-chip" onclick="enviarAccion('NAV_CALC')">🧾 Calculadora</button>
+                <button id="btnNavViews" type="button" class="views-btn" title="Visitas y aperturas de calculadora (solo lectura)" onclick="enviarAccion('NAV_VISITS')">
+                    <span>👁</span>
+                    <span id="navVisitsCount">--</span>
+                </button>
+                <span id="navTimestamp">Act: --:--:--</span>
+                <span id="navPill" class="badge-live">LIVE</span>
+            </div>
+
+            <div class="netlify-pill">❖ Powered by <b>Netlify</b></div>
+        </div>
+    </div>
+
+    <script>
+        const metricasNav = Object.seal({ visits: null, calcOpens: null });
+
+        function formatearFechaHoraVE() {
+            const ahora = new Date();
+            const fecha = ahora.toLocaleDateString('es-VE', { day: '2-digit', month: '2-digit', year: 'numeric' });
+            const hora = ahora.toLocaleTimeString('es-VE', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+            return `${fecha} • ${hora}`;
+        }
+
+        function actualizarReloj() {
+            const el = document.getElementById('navClockText');
+            if (el) el.textContent = formatearFechaHoraVE();
+        }
+
+        function enviarAccion(type) {
+            const ring = document.getElementById('syncRing');
+            if (type === 'NAV_REFRESH' && ring) {
+                ring.classList.add('spinning');
+                setTimeout(() => ring.classList.remove('spinning'), 900);
+            }
+            window.parent?.postMessage({ type }, '*');
+        }
+
+        function dispararInstalacionDirecta() {
+            try {
+                if (window.parent && typeof window.parent.__triggerPwaInstall === 'function') {
+                    window.parent.__triggerPwaInstall();
+                    return;
+                }
+            } catch (_) {}
+            enviarAccion('NAV_INSTALL');
+        }
+
+        function hexARgb(hex) {
+            const limpio = String(hex || '#10b981').replace('#', '');
+            if (limpio.length !== 6) return [16, 185, 129];
+            const num = parseInt(limpio, 16);
+            return [(num >> 16) & 255, (num >> 8) & 255, num & 255];
+        }
+
+        function aplicarTemaFrame(accentHex, tintHex) {
+            const root = document.documentElement.style;
+            if (/^#[0-9a-fA-F]{6}$/.test(accentHex || '')) {
+                const [r, g, b] = hexARgb(accentHex);
+                root.setProperty('--accent', accentHex);
+                root.setProperty('--accent-soft', `rgba(${r}, ${g}, ${b}, 0.16)`);
+                root.setProperty('--accent-border', `rgba(${r}, ${g}, ${b}, 0.36)`);
+            }
+            if (/^#[0-9a-fA-F]{6}$/.test(tintHex || '')) {
+                const [r, g, b] = hexARgb(tintHex);
+                root.setProperty('--surface', `rgba(${Math.round(r * 0.6)}, ${Math.round(g * 0.6)}, ${Math.round(b * 0.6)}, 0.88)`);
+            }
+        }
+
+        function actualizarEstadoInstalacion(installed) {
+            const btn = document.getElementById('btnNavInstall');
+            if (!btn) return;
+            btn.classList.toggle('is-installed', Boolean(installed));
+            btn.textContent = installed ? '✓ Instalada' : '↓ Instalar';
+        }
+
+        function renderMetricas() {
+            const el = document.getElementById('navVisitsCount');
+            if (!el) return;
+
+            const v = typeof metricasNav.visits === 'number' && Number.isFinite(metricasNav.visits)
+                ? metricasNav.visits.toLocaleString('es-VE')
+                : '--';
+            const c = typeof metricasNav.calcOpens === 'number' && Number.isFinite(metricasNav.calcOpens)
+                ? metricasNav.calcOpens.toLocaleString('es-VE')
+                : null;
+
+            el.textContent = c !== null ? `${v} • ${c} calc` : v;
+        }
+
+        function reportarAltura() {
+            const h = document.getElementById('navRoot')?.offsetHeight;
+            if (typeof h === 'number' && h > 0) {
+                window.parent?.postMessage({ type: 'NAV_HEIGHT', height: h + 4 }, '*');
+            }
+        }
+
+        window.addEventListener('message', (ev) => {
+            const data = ev.data || {};
+            if (data.type === 'PWA_INSTALL_READY') {
+                actualizarEstadoInstalacion(data.installed);
+                return;
+            }
+            if (data.type === 'NAV_SYNC') {
+                aplicarTemaFrame(data.accent, data.cardTint);
+                actualizarEstadoInstalacion(data.installed);
+
+                if (typeof data.visits === 'number' && Number.isFinite(data.visits)) {
+                    metricasNav.visits = Math.max(0, Math.floor(data.visits));
+                }
+                if (typeof data.calcOpens === 'number' && Number.isFinite(data.calcOpens)) {
+                    metricasNav.calcOpens = Math.max(0, Math.floor(data.calcOpens));
+                }
+                renderMetricas();
+
+                const statusEl = document.getElementById('navStatusText');
+                const tsEl = document.getElementById('navTimestamp');
+                const pillEl = document.getElementById('navPill');
+                const dot1 = document.getElementById('navDot');
+                const dot2 = document.getElementById('subDot');
+                if (statusEl && data.statusText) statusEl.textContent = data.statusText;
+                if (tsEl && data.timestamp) tsEl.textContent = data.timestamp;
+                if (pillEl && data.pill) pillEl.textContent = data.pill;
+                const op = data.ok === false ? '0.45' : '1';
+                if (dot1) dot1.style.opacity = op;
+                if (dot2) dot2.style.opacity = op;
+                reportarAltura();
+            }
+        });
+
+        actualizarReloj();
+        setInterval(actualizarReloj, 1000);
+        window.addEventListener('load', () => {
+            reportarAltura();
+            enviarAccion('NAV_READY');
+            if (window.ResizeObserver && document.getElementById('navRoot')) {
+                new ResizeObserver(reportarAltura).observe(document.getElementById('navRoot'));
+            }
+        });
+        window.addEventListener('resize', reportarAltura);
+    </script>
+</body>
+</html>

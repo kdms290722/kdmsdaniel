@@ -1,0 +1,53 @@
+[build]
+  command = "npm run build"
+  publish = "dist"
+  functions = "netlify/functions"
+
+[functions]
+  node_bundler = "esbuild"
+
+# Proxy backend rate endpoints to Netlify Functions (exact match with server.ts)
+[[redirects]]
+  from = "/api/rates/p2p"
+  to = "/.netlify/functions/p2p"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/api/rates/bcv"
+  to = "/.netlify/functions/bcv"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/api/rates/btc"
+  to = "/.netlify/functions/btc"
+  status = 200
+  force = true
+
+# SPA fallback for client-side navigation
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
+
+# Prevent Netlify & browsers from serving stale versions after each deploy
+[[headers]]
+  for = "/index.html"
+  [headers.values]
+    Cache-Control = "no-cache, no-store, must-revalidate"
+
+[[headers]]
+  for = "/sw.js"
+  [headers.values]
+    Cache-Control = "no-cache, no-store, must-revalidate"
+
+[[headers]]
+  for = "/registerSW.js"
+  [headers.values]
+    Cache-Control = "no-cache, no-store, must-revalidate"
+
+[[headers]]
+  for = "/manifest.webmanifest"
+  [headers.values]
+    Cache-Control = "no-cache, must-revalidate"

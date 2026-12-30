@@ -1,0 +1,25 @@
+{
+  "name": "Monitor de KDMS",
+  "short_name": "KDMS",
+  "description": "Monitor de tasas USDT P2P, BCV Dólar, BCV Euro y BTC",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#040a09",
+  "theme_color": "#10b981",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "iconotasa0.png",
+      "sizes": "515x515",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+{
+  "name": "Monitor de Tasas",
+  "description": "Monitor organizado de tasas BCV Dólar, BCV Euro, Binance P2P USDT y Bitcoin con calculadora rápida y exportación por WhatsApp.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
