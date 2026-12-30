@@ -14,6 +14,10 @@ export default defineConfig(() => {
         registerType: 'autoUpdate',
         includeAssets: [
           'apple-touch-icon.png',
+          'apple-touch-icon-180x180.png',
+          'apple-touch-icon-167x167.png',
+          'apple-touch-icon-152x152.png',
+          'apple-touch-icon-120x120.png',
           'icon.svg',
           'pwa-192x192.png',
           'pwa-512x512.png',
@@ -22,6 +26,7 @@ export default defineConfig(() => {
         ],
         manifest: {
           id: '/',
+          lang: 'es',
           name: 'Monitor de Tasas',
           short_name: 'KDMS Tasas',
           description: 'Monitor de tasas USDT P2P, BCV Dólar, BCV Euro y BTC con calculadora rápida.',
@@ -29,7 +34,7 @@ export default defineConfig(() => {
           scope: '/',
           display: 'standalone',
           orientation: 'portrait',
-          background_color: '#040a09',
+          background_color: '#030b09',
           theme_color: '#10b981',
           icons: [
             {
@@ -57,7 +62,7 @@ export default defineConfig(() => {
           clientsClaim: true,
           skipWaiting: true,
           globPatterns: ['**/*.{js,css,html,ico,png,svg,json,woff,woff2}'],
-          globIgnores: ['assets/aistudio/**'],
+          globIgnores: ['assets/aistudio/**', 'splash-iphone-*.png'],
           navigateFallbackDenylist: [/^\/api\//, /^\/\.netlify\/functions\//],
           runtimeCaching: [
             {

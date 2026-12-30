@@ -2,7 +2,6 @@ import { Download, RefreshCw } from 'lucide-react';
 
 interface TopBarProps {
   onOpenCalculator: () => void;
-  onOpenSettings: () => void;
   onRefresh: () => void;
   isSyncing: boolean;
   showInstallAction: boolean;
@@ -12,7 +11,6 @@ interface TopBarProps {
 
 export function TopBar({
   onOpenCalculator,
-  onOpenSettings,
   onRefresh,
   isSyncing,
   showInstallAction,
@@ -20,7 +18,7 @@ export function TopBar({
   onInstallClick,
 }: TopBarProps) {
   return (
-    <header className="w-full border-b border-white/10 bg-[var(--bg-canvas)]/80 backdrop-blur-md sticky top-0 z-30">
+    <header className="w-full border-b border-white/10 bg-[var(--bg-canvas)]/80 backdrop-blur-md sticky top-0 z-30 pt-[env(safe-area-inset-top)]">
       <div className="mx-auto max-w-6xl px-4 sm:px-6 h-16 flex items-center justify-between gap-8">
         {/* Zone 1: Single-line Brand wordmark */}
         <a

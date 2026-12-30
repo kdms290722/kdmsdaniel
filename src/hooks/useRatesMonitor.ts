@@ -64,23 +64,35 @@ export function useRatesMonitor({ config, onNotify }: UseRatesMonitorOptions) {
   latestRowsRef.current = config.p2pRows;
 
   const [rates, setRates] = useState<RatesState>(() => {
-    const initialCut = getBcvCut(loadCorteMode(config.defaultCorte));
+    const initialMode = loadCorteMode(config.defaultCorte);
+    const initialShowToday = initialMode !== 'actual';
+    const initialCut = getBcvCut(initialMode);
     const ov = loadBcvOverride();
     const cachedLive = loadCachedLiveBcv();
+    const savedPrev = loadPreviousLiveBcv();
+    const baseUsd = initialShowToday
+      ? (cachedLive?.usd ?? getBcvCut('futuro').usd)
+      : (savedPrev?.usd ?? getBcvCut('actual').usd);
+    const baseEur = initialShowToday
+      ? (cachedLive?.eur ?? getBcvCut('futuro').eur)
+      : (savedPrev?.eur ?? getBcvCut('actual').eur);
+    const baseLabel = initialShowToday
+      ? (cachedLive?.fechaTexto ?? getBcvCut('futuro').etiqueta)
+      : (savedPrev?.fechaTexto ?? getBcvCut('actual').etiqueta);
+    const baseShort = initialShowToday
+      ? (cachedLive?.fechaCorta ?? getBcvCut('futuro').fechaCorta)
+      : (savedPrev?.fechaCorta ?? getBcvCut('actual').fechaCorta);
+
     return {
       usdtSell: null,
-      usd: ov ? ov.usd : (cachedLive?.usd ?? initialCut.usd),
-      eur: ov ? ov.eur : (cachedLive?.eur ?? initialCut.eur),
+      usd: ov ? ov.usd : baseUsd,
+      eur: ov ? ov.eur : baseEur,
       btc: loadLastBtc(),
       fuenteP2P: 'Binance P2P',
       ok: false,
-      modoBCV: ov ? initialCut.id : cachedLive ? 'live' : initialCut.id,
-      etiquetaBCV: ov
-        ? 'Manual (Override)'
-        : cachedLive?.fechaTexto ?? initialCut.etiqueta,
-      fechaCortaBCV: ov
-        ? 'BCV MANUAL'
-        : cachedLive?.fechaCorta ?? initialCut.fechaCorta,
+      modoBCV: ov ? initialCut.id : initialShowToday ? 'live' : 'actual',
+      etiquetaBCV: ov ? 'Manual (Override)' : baseLabel,
+      fechaCortaBCV: ov ? 'BCV MANUAL' : baseShort,
       statusText: 'Sincronizando',
       timestamp: 'Act: --:--:--',
       p2pSampleCount: null,
@@ -178,15 +190,19 @@ export function useRatesMonitor({ config, onNotify }: UseRatesMonitorOptions) {
         const nowStr = fmtTimeVE();
 
         setRates((prev) => {
+          const cachedTodayAfter = loadCachedLiveBcv();
+          const todayFallbackUsd = cachedTodayAfter?.usd ?? getBcvCut('futuro').usd;
+          const todayFallbackEur = cachedTodayAfter?.eur ?? getBcvCut('futuro').eur;
+
           const nextUsd = activeOverride
             ? activeOverride.usd
             : shouldFetchLiveBcv
-              ? liveBcv?.usd ?? prev.usd ?? cutInfo.usd
+              ? liveBcv?.usd ?? todayFallbackUsd
               : yesterdayUsd;
           const nextEur = activeOverride
             ? activeOverride.eur
             : shouldFetchLiveBcv
-              ? liveBcv?.eur ?? prev.eur ?? cutInfo.eur
+              ? liveBcv?.eur ?? todayFallbackEur
               : yesterdayEur;
 
           const nextUsdt = p2p ? p2p.usdtSell : prev.usdtSell;
@@ -198,8 +214,8 @@ export function useRatesMonitor({ config, onNotify }: UseRatesMonitorOptions) {
             setFlashBcv((n) => n + 1);
           }
 
-          const liveLabel = liveBcv?.fechaTexto || todayLabel || cutInfo.etiqueta;
-          const liveShort = liveBcv?.fechaCorta || prev.fechaCortaBCV || cutInfo.fechaCorta;
+          const liveLabel = liveBcv?.fechaTexto || cachedTodayAfter?.fechaTexto || getBcvCut('futuro').etiqueta;
+          const liveShort = liveBcv?.fechaCorta || cachedTodayAfter?.fechaCorta || getBcvCut('futuro').fechaCorta;
 
           const nextState: RatesState = {
             usdtSell: nextUsdt,
@@ -249,7 +265,7 @@ export function useRatesMonitor({ config, onNotify }: UseRatesMonitorOptions) {
         }
       }
     },
-    [corteMode, onNotify, recordHistoryIfChanged, todayLabel, useLiveBcv]
+    [corteMode, onNotify, recordHistoryIfChanged, useLiveBcv]
   );
 
   // Immediately re-fetch when the user changes p2pRows in settings or toolbar
@@ -283,9 +299,10 @@ export function useRatesMonitor({ config, onNotify }: UseRatesMonitorOptions) {
     };
   }, [syncRates]);
 
-  const toggleCorteBCV = useCallback(() => {
-    const showingToday = useLiveBcv;
-    const nextShowingToday = !showingToday;
+  const toggleCorteBCV = useCallback((desiredShowToday?: boolean) => {
+    const nextShowingToday =
+      typeof desiredShowToday === 'boolean' ? desiredShowToday : !useLiveBcv;
+    if (nextShowingToday === useLiveBcv) return;
     const nextMode: Exclude<BcvCutMode, 'live'> = nextShowingToday ? 'futuro' : 'actual';
 
     setUseLiveBcv(nextShowingToday);

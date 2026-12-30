@@ -250,7 +250,7 @@ export function CalculatorModal({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="w-full max-w-lg rounded-2xl border border-[var(--accent-border)] bg-[var(--surface-modal)] shadow-2xl overflow-hidden my-auto max-h-[92vh] flex flex-col">
+      <div className="w-full max-w-lg rounded-2xl border border-[var(--accent-border)] bg-[var(--surface-modal)] shadow-2xl overflow-hidden my-auto max-h-[92dvh] flex flex-col">
         <div className="flex items-center justify-between gap-4 px-5 py-4 border-b border-white/10 shrink-0">
           <div>
             <h2 id="calc-modal-title" className="text-lg font-semibold text-slate-100">

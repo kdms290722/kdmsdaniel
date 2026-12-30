@@ -338,12 +338,11 @@ export default function App() {
   const compact = config.density === 'compact';
 
   return (
-    <div className="min-h-screen flex flex-col relative">
+    <div className="min-h-dvh flex flex-col relative">
       <StarfieldBackground enabled={config.stars} rgb={accentRgb} />
 
       <TopBar
         onOpenCalculator={handleOpenCalculator}
-        onOpenSettings={() => setSettingsOpen(true)}
         onRefresh={handleManualRefresh}
         isSyncing={isSyncing || liveP2p.isUpdating}
         showInstallAction={showInstallAction}
@@ -384,28 +383,40 @@ export default function App() {
               <span>Calculadora</span>
             </button>
 
-            <button
-              type="button"
-              onClick={toggleCorteBCV}
+            <div
+              className="inline-flex items-center gap-0.5 p-0.5 min-h-[40px] rounded-lg border border-white/15 bg-[var(--surface-input)] shrink-0"
+              role="group"
+              aria-label="Seleccionar día de tasa BCV"
               data-day={dayKey}
-              className={`inline-flex items-center gap-2 min-h-[40px] px-3.5 rounded-lg border text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                useLiveBcv
-                  ? 'border-white/15 bg-[var(--surface-item)] text-slate-200 hover:border-white/30'
-                  : 'border-[var(--accent)] bg-[var(--accent-soft-strong)] text-white'
-              }`}
-              title={
-                useLiveBcv
-                  ? `Mostrando hoy (${todayLabel}). Toca para ver ayer (${yesterdayLabel}).`
-                  : `Mostrando ayer (${yesterdayLabel}). Toca para volver a hoy (${todayLabel}).`
-              }
             >
-              <CalendarDays className="w-4 h-4 text-[var(--accent)]" aria-hidden="true" />
-              <span>
-                {useLiveBcv
-                  ? `Ver ayer · ${yesterdayLabel}`
-                  : `Ver hoy · ${todayLabel}`}
-              </span>
-            </button>
+              <button
+                type="button"
+                onClick={() => toggleCorteBCV(true)}
+                aria-pressed={useLiveBcv}
+                className={`inline-flex items-center gap-1.5 h-[34px] px-2.5 rounded-md text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  useLiveBcv
+                    ? 'bg-[var(--accent-soft-strong)] text-white border border-[var(--accent-border)]'
+                    : 'text-slate-400 hover:text-slate-200 border border-transparent'
+                }`}
+                title={`Tasa BCV de hoy (${todayLabel})`}
+              >
+                <CalendarDays className="w-3.5 h-3.5 text-[var(--accent)]" aria-hidden="true" />
+                <span>Hoy · {todayLabel}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => toggleCorteBCV(false)}
+                aria-pressed={!useLiveBcv}
+                className={`inline-flex items-center h-[34px] px-2.5 rounded-md text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  !useLiveBcv
+                    ? 'bg-[var(--accent-soft-strong)] text-white border border-[var(--accent-border)]'
+                    : 'text-slate-400 hover:text-slate-200 border border-transparent'
+                }`}
+                title={`Tasa BCV de ayer (${yesterdayLabel})`}
+              >
+                <span>Ayer · {yesterdayLabel}</span>
+              </button>
+            </div>
 
             <button
               type="button"
